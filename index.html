@@ -46,7 +46,6 @@ button.confirmar{background:#f39c12;margin-top:6px;padding:10px;font-size:14px}
 <div id="masterBox" class="hidden">
 <label>Senha Master</label><input id="senhaMaster" placeholder="Senha Master" inputmode="numeric">
 <button onclick="fazerLoginMaster()">Entrar como Master</button>
-<p style="font-size:12px;color:#666">Talita: 999001 • Doca: 999002</p>
 </div>
 </div>
 
@@ -90,6 +89,7 @@ const firebaseConfig={apiKey:"AIzaSyBcAsUGhrmvfH7Ij15vTQ7-mGWm7lre8PU",authDomai
 firebase.initializeApp(firebaseConfig);
 const db=firebase.firestore();
 let salaoSel="",periodoSel="",cpfLogado="",resumoTexto="",nomeMaster="";
+let listaReservas=[];
 const MASTERS={"999001":"Talita","999002":"Doca"};
 document.getElementById('cpf').addEventListener('input',e=>{let v=e.target.value.replace(/\D/g,'').slice(0,11);v=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');e.target.value=v;});
 document.getElementById('celular').addEventListener('input',e=>{let v=e.target.value.replace(/\D/g,'').slice(0,11);if(v.length>10)v=v.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3');else if(v.length>6)v=v.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3');else if(v.length>2)v=v.replace(/(\d{2})(\d{0,5})/,'($1) $2');e.target.value=v;});
@@ -109,7 +109,7 @@ let snap=await db.collection("reservas").where("salao","==",salaoSel).where("dat
 let conflito=false;
 snap.forEach(d=>{conflito=true;});
 if(conflito){alert("⚠️ ESSE SALÃO JÁ ESTÁ RESERVADO NESSA DATA! O dia inteiro fica bloqueado. Escolha outra data.");btn.disabled=false;btn.innerText="Reservar Salão";return;}
-await db.collection("reservas").add({salao:salaoSel,data:data,periodo:periodoSel,horaPegar:pegar,horaFim:fim,nome:nome,celular:celular,cpf:cpfLogado,status:"pendente",criadoEm:new Date()});
+await db.collection("reservas").add({salao:salaoSel,data:data,[STRIPPED] Date()});
 let texto=`NOVA RESERVA APCEF (PENDENTE)\n\n🏛️ ${salaoSel}\n📅 Data: ${dataBr}\n🕐 Período: ${periodoSel}\n🔑 Pegar para preparar: ${pegar}\n🏁 Previsão término: ${fim}\n👤 Nome: ${nome}\n📱 Celular: ${celular}\n🪪 CPF: ${cpfLogado}\n\nAguardando confirmação da Talita / Doca.`;
 resumoTexto=encodeURIComponent(texto);
 document.getElementById('resultado').innerHTML=`<div class="ok">✅ Reserva salva e DIA INTEIRO travado!<br><br>${texto.replace(/\n/g,'<br>')}<br><br>⏳ Status: PENDENTE - Aguardando confirmação.</div>`;
@@ -120,10 +120,9 @@ btn.disabled=false;btn.innerText="Reservar Salão";
 }
 function enviarWa(n){window.open('https://wa.me/'+n+'?text='+resumoTexto,'_blank');}
 async function carregarAdmin(){
-let el=document.getElementById('listaAdmin');try{let snap=await db.collection("reservas").orderBy("data").get();if(snap.empty){el.innerHTML="Nenhuma reserva ainda.";return;}let html="";snap.forEach(d=>{let r=d.data();let dataBr=r.data?r.data.split('-').reverse().join('/'):"";let badge=r.status==="confirmada"?'<span class="badgeOk">✅ CONFIRMADA</span>':'<span class="badgePendente">⏳ PENDENTE</span>';let btnConfirm=r.status==="confirmada"?"":`<button class="confirmar" onclick="confirmarReserva('${d.id}','${(r.nome||'').replace(/'/g,'')}','${(r.celular||'').replace(/\D/g,'')}','${r.salao}','${dataBr}','${r.periodo}','${r.horaPegar}','${r.horaFim}')">✅ Confirmar Reserva</button>`;let btnWa="";if(r.status==="confirmada"&&r.celular){let cel=r.celular.replace(/\D/g,'');if(cel.length===11)cel="55"+cel;let msg=encodeURIComponent(`Olá ${r.nome}! ✅ Sua reserva APCEF foi CONFIRMADA!\n\n🏛️ ${r.salao}\n📅 Data: ${dataBr}\n🕐 Período: ${r.periodo}\n🔑 Pegar: ${r.horaPegar} | 🏁 Término: ${r.horaFim}\n\nO dia inteiro está reservado para você. Qualquer dúvida fala com a Talita / Doca. Obrigada!`);btnWa=`<button class="wa" style="padding:10px;font-size:14px" onclick="window.open('https://wa.me/${cel}?text=${msg}','_blank')">📲 Enviar confirmação no WhatsApp da pessoa</button>`;}html+=`<div class="adminCard">${badge}<br><b>${r.salao}</b> - ${dataBr}<br>Período: ${r.periodo} | Pegar: ${r.horaPegar} | Fim: ${r.horaFim}<br>👤 ${r.nome}<br>📱 ${r.celular}<br>🪪 CPF: ${r.cpf||''}<br>${btnConfirm}${btnWa}</div>`;});el.innerHTML=html;}catch(e){el.innerHTML="Erro: "+e.message;}}
-async function confirmarReserva(id,nome,cel,dataBr,periodo,pegar,fim){
-if(!confirm("Confirmar a reserva de "+nome+"?"))return;
-try{await db.collection("reservas").doc(id).update({status:"confirmada"});alert("Reserva confirmada! Agora clica em 'Enviar confirmação no WhatsApp da pessoa' para avisar ela.");carregarAdmin();}catch(e){alert("Erro: "+e.message);}}
+let el=document.getElementById('listaAdmin');try{let snap=await db.collection("reservas").orderBy("data").get();if(snap.empty){el.innerHTML="Nenhuma reserva ainda.";return;}listaReservas=[];let html="";let i=0;snap.forEach(d=>{let r=d.data();r.id=d.id;listaReservas.push(r);let dataBr=r.data?r.data.split('-').reverse().join('/'):"";let badge=r.status==="confirmada"?'<span class="badgeOk">✅ CONFIRMADA</span>':'<span class="badgePendente">⏳ PENDENTE</span>';let btnConfirm=r.status==="confirmada"?"":`<button class="confirmar" onclick="confirmarReserva(${i})">✅ Confirmar Reserva e Enviar WhatsApp</button>`;let btnWa=r.status==="confirmada"?`<button class="wa" style="padding:10px;font-size:14px" onclick="enviarConfirmacao(${i})">📲 Reenviar confirmação no WhatsApp da pessoa</button>`:"";html+=`<div class="adminCard">${badge}<br><b>${r.salao}</b> - ${dataBr}<br>Período: ${r.periodo} | Pegar: ${r.horaPegar} | Fim: ${r.horaFim}<br>👤 ${r.nome}<br>📱 ${r.celular}<br>🪪 CPF: ${r.cpf||''}<br>${btnConfirm}${btnWa}</div>`;i++;});el.innerHTML=html;}catch(e){el.innerHTML="Erro: "+e.message;}}
+function enviarConfirmacao(i){let r=listaReservas[i];if(!r)return;let dataBr=r.data?r.data.split('-').reverse().join('/'):"";let cel=(r.celular||"").replace(/\D/g,'');if(cel.length===11)cel="55"+cel;let msg=encodeURIComponent("Olá "+r.nome+"! ✅ Sua reserva APCEF foi CONFIRMADA!\n\n🏛️ "+r.salao+"\n📅 Data: "+dataBr+"\n🕐 Período: "+r.periodo+"\n🔑 Pegar: "+r.horaPegar+" | 🏁 Término: "+r.horaFim+"\n\nO dia inteiro está reservado para você. Qualquer dúvida fala com a Talita / Doca. Obrigada!");window.open('https://wa.me/'+cel+'?text='+msg,'_blank');}
+async function confirmarReserva(i){let r=listaReservas[i];if(!r)return;if(!confirm("Confirmar a reserva de "+r.nome+"?"))return;try{await db.collection("reservas").doc(r.id).update({status:"confirmada"});alert("Reserva confirmada! Agora vai abrir o WhatsApp da pessoa para você enviar a confirmação. É só apertar enviar.");enviarConfirmacao(i);carregarAdmin();}catch(e){alert("Erro: "+e.message);}}
 </script>
 </body>
 </html>
