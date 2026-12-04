@@ -37,4 +37,90 @@ button.confirmar{background:#f39c12;margin-top:6px;padding:10px;font-size:14px}
 <div class="card">
 <div id="loginBox">
 <h2 style="margin:0;font-size:18px">Entrar</h2>
-<label>CPF</label><input id="cpf" placeholder="000.000.000-00" maxlength="14
+<label>CPF</label><input id="cpf" placeholder="000.000.000-00" maxlength="14" inputmode="numeric">
+<label>Senha = Matrícula sem o C e sem o dígito (6 números)</label><input id="senha" placeholder="Ex: 123456" maxlength="6" inputmode="numeric">
+<small>Ex: Matrícula C123456-7 → senha 123456</small>
+<button onclick="fazerLogin()">Entrar</button>
+<button class="master" onclick="mostrarMaster()">🔑 Sou Master (Talita / Doca)</button>
+<p id="loginErro" class="erro"></p>
+<div id="masterBox" class="hidden">
+<label>Senha Master</label><input id="senhaMaster" placeholder="Senha Master" inputmode="numeric">
+<button onclick="fazerLoginMaster()">Entrar como Master</button>
+</div>
+</div>
+<div id="reservaBox" class="hidden">
+<p id="bemvindo" style="font-weight:bold"></p>
+<label>1. Escolha o Salão</label>
+<div class="saloes">
+<div class="salao" onclick="selSalao(this,'Salão Grande')">Salão<br><b>Grande</b><br>até 400 pessoas</div>
+<div class="salao" onclick="selSalao(this,'Salão Médio')">Salão<br><b>Médio</b><br>até 300 pessoas</div>
+<div class="salao" onclick="selSalao(this,'Salão Pequeno')">Salão<br><b>Pequeno</b><br>até 200 pessoas</div>
+</div>
+<label>2. Data da Festa</label><input type="date" id="data" onchange="carregarReservasDia()">
+<div id="listaDia" class="lista"></div>
+<label>3. Período</label>
+<div class="periodos">
+<div onclick="selPeriodo(this,'Almoço')">☀️ Almoço</div>
+<div onclick="selPeriodo(this,'Jantar')">🌙 Jantar</div>
+<div onclick="selPeriodo(this,'Dia Inteiro')">🕐 Dia Inteiro</div>
+</div>
+<label>Que horas vai pegar para iniciar a preparação?</label><input type="time" id="horaPegar">
+<label>Previsão de término da festa?</label><input type="time" id="horaFim">
+<label>Nome de quem vai usar</label><input id="nome" placeholder="Nome completo">
+<label>Celular para receber a confirmação (WhatsApp)</label><input id="celular" placeholder="(48) 99999-9999" maxlength="15" inputmode="numeric">
+<button id="btnReservar" onclick="salvarReserva()">Reservar Salão</button>
+<div id="resultado"></div>
+<button class="wa hidden" id="btnWaTalita" onclick="enviarWa('5548996145715')">📲 Enviar resumo para Talita</button>
+<button class="wa hidden" id="btnWaDoca" onclick="enviarWa('5548999845030')">📲 Enviar resumo para Doca</button>
+<button style="background:#eee;color:#333" onclick="location.reload()">Sair / Nova Reserva</button>
+<p class="mini">✅ Ao reservar, o DIA INTEIRO fica travado para os outros 200 associados. Sua reserva ficará como PENDENTE até a Talita ou Doca confirmar.</p>
+</div>
+<div id="adminBox" class="hidden">
+<p id="bemvindoMaster" style="font-weight:bold"></p>
+<p style="font-size:13px">Aqui você vê o NOME e CELULAR de quem reservou (só o Master vê).</p>
+<div id="listaAdmin">Carregando...</div>
+<button style="background:#eee;color:#333" onclick="location.reload()">Sair</button>
+</div>
+</div>
+<script>
+const firebaseConfig={apiKey:"AIzaSyBcAsUGhrmvfH7Ij15vTQ7-mGWm7lre8PU",authDomain:"reservas-apcef.firebaseapp.com",projectId:"reservas-apcef",storageBucket:"reservas-apcef.firebasestorage.app",messagingSenderId:"879889141688",appId:"1:879889141688:web:2ee338786b911bad38494d"};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore();
+let salaoSel="",periodoSel="",cpfLogado="",resumoTexto="",nomeMaster="";
+let listaReservas=[];
+const MASTERS={"999001":"Talita","999002":"Doca"};
+document.getElementById('cpf').addEventListener('input',e=>{let v=e.target.value.replace(/\D/g,'').slice(0,11);v=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');e.target.value=v;});
+document.getElementById('celular').addEventListener('input',e=>{let v=e.target.value.replace(/\D/g,'').slice(0,11);if(v.length>10)v=v.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3');else if(v.length>6)v=v.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3');else if(v.length>2)v=v.replace(/(\d{2})(\d{0,5})/,'($1) $2');e.target.value=v;});
+function mostrarMaster(){document.getElementById('masterBox').classList.remove('hidden');}
+function fazerLogin(){let cpf=document.getElementById('cpf').value.replace(/\D/g,'');let senha=document.getElementById('senha').value.replace(/\D/g,'');if(cpf.length!==11){document.getElementById('loginErro').innerText="CPF precisa ter 11 números";return;}if(senha.length!==6){document.getElementById('loginErro').innerText="Senha precisa ter 6 números";return;}cpfLogado=cpf;document.getElementById('loginBox').classList.add('hidden');document.getElementById('reservaBox').classList.remove('hidden');document.getElementById('bemvindo').innerText="Olá! CPF: "+document.getElementById('cpf').value;}
+function fazerLoginMaster(){let s=document.getElementById('senhaMaster').value.trim();if(!MASTERS[s]){document.getElementById('loginErro').innerText="Senha Master incorreta";return;}nomeMaster=MASTERS[s];document.getElementById('loginBox').classList.add('hidden');document.getElementById('adminBox').classList.remove('hidden');document.getElementById('bemvindoMaster').innerText="Olá, "+nomeMaster+"! (Master)";carregarAdmin();}
+function selSalao(el,t){document.querySelectorAll('.salao').forEach(d=>d.classList.remove('active'));el.classList.add('active');salaoSel=t;carregarReservasDia();}
+function selPeriodo(el,t){document.querySelectorAll('.periodos div').forEach(d=>d.classList.remove('active'));el.classList.add('active');periodoSel=t;}
+async function carregarReservasDia(){let data=document.getElementById('data').value;if(!data||!salaoSel)return;let el=document.getElementById('listaDia');el.innerHTML="Carregando...";try{let snap=await db.collection("reservas").where("salao","==",salaoSel).where("data","==",data).get();if(snap.empty){el.innerHTML="✅ Nenhuma reserva nesse dia para esse salão. Pode reservar!";}else{let html="<b>⚠️ Já reservado nesse dia:</b>";snap.forEach(d=>{html+=`<div>• 🔒 RESERVADO</div>`;});el.innerHTML=html;}}catch(e){el.innerHTML="";}}
+async function salvarReserva(){
+let data=document.getElementById('data').value;let pegar=document.getElementById('horaPegar').value;let fim=document.getElementById('horaFim').value;let nome=document.getElementById('nome').value.trim();let celular=document.getElementById('celular').value.trim();
+if(!salaoSel||!data||!periodoSel||!pegar||!fim||!nome||!celular){alert("Preencha tudo, incluindo o celular!");return;}
+let btn=document.getElementById('btnReservar');btn.disabled=true;btn.innerText="Verificando...";
+let dataBr=data.split('-').reverse().join('/');
+try{
+let snap=await db.collection("reservas").where("salao","==",salaoSel).where("data","==",data).get();
+let conflito=false;
+snap.forEach(d=>{conflito=true;});
+if(conflito){alert("⚠️ ESSE SALÃO JÁ ESTÁ RESERVADO NESSA DATA! O dia inteiro fica bloqueado. Escolha outra data.");btn.disabled=false;btn.innerText="Reservar Salão";return;}
+await db.collection("reservas").add({salao:salaoSel,data:data,periodo:periodoSel,horaPegar:pegar,horaFim:fim,nome:nome,celular:celular,cpf:cpfLogado,status:"pendente",criadoEm:new Date()});
+let texto=`NOVA RESERVA APCEF (PENDENTE)\n\n🏛️ ${salaoSel}\n📅 Data: ${dataBr}\n🕐 Período: ${periodoSel}\n🔑 Pegar para preparar: ${pegar}\n🏁 Previsão término: ${fim}\n👤 Nome: ${nome}\n📱 Celular: ${celular}\n🪪 CPF: ${cpfLogado}\n\nAguardando confirmação da Talita / Doca.`;
+resumoTexto=encodeURIComponent(texto);
+document.getElementById('resultado').innerHTML=`<div class="ok">✅ Reserva salva e DIA INTEIRO travado!<br><br>${texto.replace(/\n/g,'<br>')}<br><br>⏳ Status: PENDENTE - Aguardando confirmação.</div>`;
+document.getElementById('btnWaTalita').classList.remove('hidden');document.getElementById('btnWaDoca').classList.remove('hidden');
+carregarReservasDia();
+}catch(e){alert("Erro ao salvar: "+e.message);btn.disabled=false;btn.innerText="Reservar Salão";return;}
+btn.disabled=false;btn.innerText="Reservar Salão";
+}
+function enviarWa(n){window.open('https://wa.me/'+n+'?text='+resumoTexto,'_blank');}
+async function carregarAdmin(){
+let el=document.getElementById('listaAdmin');try{let snap=await db.collection("reservas").orderBy("data").get();if(snap.empty){el.innerHTML="Nenhuma reserva ainda.";return;}listaReservas=[];let html="";let i=0;snap.forEach(d=>{let r=d.data();r.id=d.id;listaReservas.push(r);let dataBr=r.data?r.data.split('-').reverse().join('/'):"";let badge=r.status==="confirmada"?'<span class="badgeOk">✅ CONFIRMADA</span>':'<span class="badgePendente">⏳ PENDENTE</span>';let btnConfirm=r.status==="confirmada"?"":`<button class="confirmar" onclick="confirmarReserva(${i})">✅ Confirmar Reserva e Enviar WhatsApp</button>`;let btnWa=r.status==="confirmada"?`<button class="wa" style="padding:10px;font-size:14px" onclick="enviarConfirmacao(${i})">📲 Reenviar confirmação no WhatsApp da pessoa</button>`:"";html+=`<div class="adminCard">${badge}<br><b>${r.salao}</b> - ${dataBr}<br>Período: ${r.periodo} | Pegar: ${r.horaPegar} | Fim: ${r.horaFim}<br>👤 ${r.nome}<br>📱 ${r.celular}<br>🪪 CPF: ${r.cpf||''}<br>${btnConfirm}${btnWa}</div>`;i++;});el.innerHTML=html;}catch(e){el.innerHTML="Erro: "+e.message;}}
+function enviarConfirmacao(i){let r=listaReservas[i];if(!r)return;let dataBr=r.data?r.data.split('-').reverse().join('/'):"";let cel=(r.celular||"").replace(/\D/g,'');if(cel.length===11)cel="55"+cel;let msg=encodeURIComponent("Olá "+r.nome+"! ✅ Sua reserva APCEF foi CONFIRMADA!\n\n🏛️ "+r.salao+"\n📅 Data: "+dataBr+"\n🕐 Período: "+r.periodo+"\n🔑 Pegar: "+r.horaPegar+" | 🏁 Término: "+r.horaFim+"\n\nO dia inteiro está reservado para você. Qualquer dúvida fala com a Talita / Doca. Obrigada!");window.open('https://wa.me/'+cel+'?text='+msg,'_blank');}
+async function confirmarReserva(i){let r=listaReservas[i];if(!r)return;if(!confirm("Confirmar a reserva de "+r.nome+"?"))return;try{await db.collection("reservas").doc(r.id).update({status:"confirmada"});alert("Reserva confirmada! Agora vai abrir o WhatsApp da pessoa para você enviar a confirmação. É só apertar enviar.");enviarConfirmacao(i);carregarAdmin();}catch(e){alert("Erro: "+e.message);}}
+</script>
+</body>
+</html>
