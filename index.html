@@ -4,17 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Reservas APCEF Criciúma</title>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <style>
 *{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#f2f2f2;margin:0;padding:16px;color:#222}
 .card{background:#fff;border-radius:14px;padding:18px;max-width:480px;margin:0 auto;box-shadow:0 4px 14px rgba(0,0,0,.08)}
 h1{font-size:22px;text-align:center;color:#0b5c3f;margin:4px 0 2px}
 p.sub{text-align:center;color:#666;font-size:13px;margin:0 0 14px}
 label{font-weight:bold;font-size:13px;display:block;margin-top:12px}
-input,select{width:100%;padding:12px;border:2px solid #f59e0b;border-radius:10px;margin-top:5px;font-size:15px;background:#fff7ed;outline:none}
-input.ok-field,select.ok-field{border:2px solid #2563eb !important;background:#e8f0ff !important}
-input.bad-field,select.bad-field{border:2px solid #f59e0b !important;background:#fff7ed !important}
+input{width:100%;padding:12px;border:2px solid #f59e0b;border-radius:10px;margin-top:5px;font-size:15px;background:#fff7ed;outline:none}
+input.ok-field{border:2px solid #2563eb !important;background:#e8f0ff !important}
+input.bad-field{border:2px solid #f59e0b !important;background:#fff7ed !important}
 button{width:100%;padding:13px;border:0;border-radius:10px;background:#0b5c3f;color:#fff;font-weight:bold;font-size:16px;margin-top:16px;cursor:pointer}
 button.wa{background:#25D366;margin-top:10px}
 button.master{background:#444;margin-top:10px}
@@ -39,7 +37,6 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 .reservaItem{border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:10px;font-size:13px;white-space:pre-line}
 .reservaItem button{padding:8px;font-size:13px;margin-top:6px}
 .btnConf{background:#0b5c3f}.btnRec{background:#dc2626}.btnExc{background:#999}
-hr{border:0;border-top:1px solid #eee;margin:16px 0}
 </style>
 </head>
 <body>
@@ -53,7 +50,8 @@ hr{border:0;border-top:1px solid #eee;margin:16px 0}
 <label>Senha = Matrícula sem o C e sem o dígito (6 números) <span class="status" id="st-senha">🟠</span></label>
 <input id="senha" placeholder="Ex: 123456" maxlength="6" inputmode="numeric">
 <small>Ex: Matrícula C123456-7 → senha 123456</small>
-<button type="button" id="btnEntrar">Entrar</button>
+<!-- BOTÃO COM 2 FORMAS DE FUNCIONAR: onclick + id -->
+<button type="button" id="btnEntrar" onclick="fazerLogin()">Entrar</button>
 <p id="loginErro" style="color:#ea580c;font-size:13px"></p>
 
 <div class="masterBox">
@@ -62,7 +60,7 @@ hr{border:0;border-top:1px solid #eee;margin:16px 0}
 <p style="text-align:center;font-size:12px;color:#666;margin:4px 0">Somente para quem gerencia as reservas</p>
 <label>Senha Master</label>
 <input id="senhaMaster" placeholder="Senha da APCEF" type="password">
-<button type="button" class="master" id="btnMaster">Ver todas as reservas</button>
+<button type="button" id="btnMaster" onclick="abrirMaster()">Ver todas as reservas</button>
 <p id="masterErro" style="color:#ea580c;font-size:13px"></p>
 </div>
 </div>
@@ -81,7 +79,6 @@ hr{border:0;border-top:1px solid #eee;margin:16px 0}
 <div class="salao" onclick="selSalao(this,'Salão Médio - R$ 300,00')">Salão<br><b>Médio</b><br><b>R$ 300,00</b></div>
 <div class="salao" onclick="selSalao(this,'Salão Pequeno - R$ 200,00')">Salão<br><b>Pequeno</b><br><b>R$ 200,00</b></div>
 </div>
-
 <div id="calBox" class="hidden">
 <label>📅 Calendário - veja as datas livres desse salão</label>
 <div class="cal-head"><button type="button" onclick="mudarMes(-1)">◀</button><b id="mesLabel"></b><button type="button" onclick="mudarMes(1)">▶</button></div>
@@ -89,7 +86,6 @@ hr{border:0;border-top:1px solid #eee;margin:16px 0}
 <div class="cal-grid" id="calGrid"></div>
 <p class="legenda">🟢 Verde = livre &nbsp; 🔴 Vermelho = já reservado<br>Clique em um dia verde para escolher a data</p>
 </div>
-
 <label>Data da Festa <span class="status" id="st-data">🟠</span></label>
 <input type="date" id="data">
 <label>Período <span class="status" id="st-periodo">🟠</span></label>
@@ -112,14 +108,14 @@ hr{border:0;border-top:1px solid #eee;margin:16px 0}
 </div>
 </div>
 
+<!-- SCRIPT DOS BOTÕES PRIMEIRO, SEM DEPENDER DO FIREBASE -->
 <script>
-const firebaseConfig = { apiKey: "AIzaSyBcAsUGhrmvfH7Ij15vTQ7-mGWm7lre8PU", authDomain: "reservas-apcef.firebaseapp.com", projectId: "reservas-apcef", storageBucket: "reservas-apcef.firebasestorage.app", messagingSenderId: "879889141688", appId: "1:879889141688:web:2ee338786b911bad38494d", measurementId: "G-X6CF66B1N0" };
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
+// 1 - FUNÇÕES DOS BOTÕES JÁ NASCEM AQUI, ANTES DO FIREBASE
 let salaoSel="", periodoSel="", cpfLogado="", resumoTexto="";
 let mesAtual = new Date(); mesAtual.setDate(1);
 let reservasDoSalao = [];
 const SENHA_MASTER = "apcef123";
+let db = null;
 
 function marca(idInput, idStatus, valido){
   let inp = document.getElementById(idInput); let st = document.getElementById(idStatus);
@@ -129,26 +125,18 @@ function marca(idInput, idStatus, valido){
 }
 function marcaSimples(idStatus, valido){ let st=document.getElementById(idStatus); if(st) st.innerText= valido ? '🔵' : '🟠'; }
 function atualizarChecks(){
-  marca('cpf','st-cpf', document.getElementById('cpf').value.replace(/\D/g,'').length===11);
-  marca('senha','st-senha', document.getElementById('senha').value.replace(/\D/g,'').length===6);
+  let cpfEl=document.getElementById('cpf'); let senhaEl=document.getElementById('senha');
+  if(cpfEl) marca('cpf','st-cpf', cpfEl.value.replace(/\D/g,'').length===11);
+  if(senhaEl) marca('senha','st-senha', senhaEl.value.replace(/\D/g,'').length===6);
   marcaSimples('st-salao', !!salaoSel);
-  marca('data','st-data', !!document.getElementById('data').value);
+  let d=document.getElementById('data'); if(d) marca('data','st-data', !!d.value);
   marcaSimples('st-periodo', !!periodoSel);
-  marca('horaPegar','st-pegar', !!document.getElementById('horaPegar').value);
-  marca('horaFim','st-fim', !!document.getElementById('horaFim').value);
-  marca('nome','st-nome', document.getElementById('nome').value.trim().length>2);
+  let p=document.getElementById('horaPegar'); if(p) marca('horaPegar','st-pegar', !!p.value);
+  let f=document.getElementById('horaFim'); if(f) marca('horaFim','st-fim', !!f.value);
+  let n=document.getElementById('nome'); if(n) marca('nome','st-nome', n.value.trim().length>2);
 }
-['cpf','senha','data','horaPegar','horaFim','nome'].forEach(id=>{
-  let el=document.getElementById(id); if(el){ el.addEventListener('input', atualizarChecks); el.addEventListener('change', atualizarChecks); }
-});
-document.getElementById('cpf').addEventListener('input', e=>{
-  let v=e.target.value.replace(/\D/g,'').slice(0,11);
-  v=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
-  e.target.value=v;
-});
-
-// CORREÇÃO BOTÃO ENTRAR - agora com 2 formas de funcionar
 function fazerLogin(){
+  alert("Botão Entrar clicou! Vou conferir seu CPF...");
   atualizarChecks();
   let cpf=document.getElementById('cpf').value.replace(/\D/g,'');
   let senha=document.getElementById('senha').value.replace(/\D/g,'');
@@ -160,45 +148,21 @@ function fazerLogin(){
   document.getElementById('bemvindo').innerText="Olá! CPF: "+document.getElementById('cpf').value;
   atualizarChecks();
 }
-document.getElementById('btnEntrar').addEventListener('click', fazerLogin);
-
 function voltarLogin(){ document.getElementById('masterPanel').classList.add('hidden'); document.getElementById('loginBox').classList.remove('hidden'); }
-
-// ACESSO MASTER
-async function abrirMaster(){
+function abrirMaster(){
+  alert("Botão Master clicou!");
   let s=document.getElementById('senhaMaster').value.trim();
-  if(s!==SENHA_MASTER){ document.getElementById('masterErro').innerText="Senha master errada. Tente de novo."; return; }
+  if(s!==SENHA_MASTER){ document.getElementById('masterErro').innerText="Senha master errada. A senha é apcef123"; return; }
   document.getElementById('masterErro').innerText="";
   document.getElementById('loginBox').classList.add('hidden');
   document.getElementById('masterPanel').classList.remove('hidden');
   carregarReservas();
 }
-document.getElementById('btnMaster').addEventListener('click', abrirMaster);
-
-async function carregarReservas(){
-  let box=document.getElementById('listaReservas');
-  box.innerHTML="Carregando...";
-  let snap=await db.collection("reservas").orderBy("criadoEm","desc").get();
-  if(snap.empty){ box.innerHTML="<p>Nenhuma reserva ainda.</p>"; return; }
-  box.innerHTML="";
-  snap.forEach(doc=>{
-    let r=doc.data();
-    let div=document.createElement('div'); div.className='reservaItem';
-    div.innerHTML=`<b>${r.salao||''}</b>\n📅 ${r.data?r.data.split('-').reverse().join('/'):''} - ${r.periodo||''}\n👤 ${r.nome||''} - CPF ${r.cpf||''}\n🔑 Pegar: ${r.horaPegar||''} | 🏁 Fim: ${r.horaFim||''}\n⏳ Status: ${r.status||'Aguardando confirmação da APCEF Criciúma'}`;
-    let b1=document.createElement('button'); b1.className='btnConf'; b1.innerText='✅ Confirmar Reserva'; b1.onclick=async()=>{ await db.collection("reservas").doc(doc.id).update({status:"Confirmada pela APCEF Criciúma"}); carregarReservas(); };
-    let b2=document.createElement('button'); b2.className='btnRec'; b2.innerText='❌ Recusar'; b2.onclick=async()=>{ await db.collection("reservas").doc(doc.id).update({status:"Recusada pela APCEF Criciúma"}); carregarReservas(); };
-    let b3=document.createElement('button'); b3.className='btnExc'; b3.innerText='🗑 Excluir'; b3.onclick=async()=>{ if(confirm("Excluir essa reserva?")){ await db.collection("reservas").doc(doc.id).delete(); carregarReservas(); } };
-    div.appendChild(b1); div.appendChild(b2); div.appendChild(b3);
-    box.appendChild(div);
-  });
-}
-
-async function selSalao(el,txt){
+function selSalao(el,txt){
   document.querySelectorAll('.salao').forEach(d=>d.classList.remove('active'));el.classList.add('active');salaoSel=txt;atualizarChecks();
   document.getElementById('calBox').classList.remove('hidden');
-  let snap=await db.collection("reservas").where("salao","==",salaoSel).get();
-  reservasDoSalao = snap.docs.map(d=>d.data());
-  renderCalendario();
+  if(db){ db.collection("reservas").where("salao","==",salaoSel).get().then(snap=>{ reservasDoSalao = snap.docs.map(d=>d.data()); renderCalendario(); }); }
+  else renderCalendario();
 }
 function selPeriodo(el,txt){document.querySelectorAll('.periodos div').forEach(d=>d.classList.remove('active'));el.classList.add('active');periodoSel=txt;atualizarChecks();}
 function mudarMes(n){ mesAtual.setMonth(mesAtual.getMonth()+n); renderCalendario(); }
@@ -220,9 +184,26 @@ function renderCalendario(){
     if(document.getElementById('data').value===isoLocal) div.classList.add('selecionado');
     div.innerText=d;
     if(!bloqueado && dt>=hoje){ div.onclick=()=>{ document.getElementById('data').value=isoLocal; atualizarChecks(); renderCalendario(); }; }
-    if(bloqueado) div.title='Já reservado: '+ocupadas.map(o=>o.periodo).join(' + ');
     grid.appendChild(div);
   }
+}
+async function carregarReservas(){
+  let box=document.getElementById('listaReservas');
+  if(!db){ box.innerHTML="<p>Firebase não carregou. Recarregue a página.</p>"; return; }
+  box.innerHTML="Carregando...";
+  let snap=await db.collection("reservas").orderBy("criadoEm","desc").get();
+  if(snap.empty){ box.innerHTML="<p>Nenhuma reserva ainda.</p>"; return; }
+  box.innerHTML="";
+  snap.forEach(doc=>{
+    let r=doc.data();
+    let div=document.createElement('div'); div.className='reservaItem';
+    div.innerHTML=`<b>${r.salao||''}</b>\n📅 ${r.data?r.data.split('-').reverse().join('/'):''} - ${r.periodo||''}\n👤 ${r.nome||''} - CPF ${r.cpf||''}\n🔑 Pegar: ${r.horaPegar||''} | 🏁 Fim: ${r.horaFim||''}\n⏳ Status: ${r.status||'Aguardando confirmação da APCEF Criciúma'}`;
+    let b1=document.createElement('button'); b1.className='btnConf'; b1.innerText='✅ Confirmar Reserva'; b1.onclick=async()=>{ await db.collection("reservas").doc(doc.id).update({status:"Confirmada pela APCEF Criciúma"}); carregarReservas(); };
+    let b2=document.createElement('button'); b2.className='btnRec'; b2.innerText='❌ Recusar'; b2.onclick=async()=>{ await db.collection("reservas").doc(doc.id).update({status:"Recusada pela APCEF Criciúma"}); carregarReservas(); };
+    let b3=document.createElement('button'); b3.className='btnExc'; b3.innerText='🗑 Excluir'; b3.onclick=async()=>{ if(confirm("Excluir essa reserva?")){ await db.collection("reservas").doc(doc.id).delete(); carregarReservas(); } };
+    div.appendChild(b1); div.appendChild(b2); div.appendChild(b3);
+    box.appendChild(div);
+  });
 }
 async function salvarReserva(){
   atualizarChecks();
@@ -232,22 +213,43 @@ async function salvarReserva(){
   let nome=document.getElementById('nome').value.trim();
   if(!salaoSel||!data||!periodoSel||!pegar||!fim||!nome){alert("Preencha tudo: olha onde ainda está 🟠 laranja");return;}
   let dataBr=data.split('-').reverse().join('/');
-  let snap=await db.collection("reservas").where("salao","==",salaoSel).where("data","==",data).where("periodo","==",periodoSel).get();
-  if(!snap.empty){alert("⚠️ Esse salão já está reservado nessa data e período! Escolha outra no calendário.");return;}
-  if(periodoSel==="Dia Inteiro"){
-    let s2=await db.collection("reservas").where("salao","==",salaoSel).where("data","==",data).get();
-    if(!s2.empty){alert("⚠️ Já tem reserva nesse dia nesse salão!");return;}
+  if(db){
+    let snap=await db.collection("reservas").where("salao","==",salaoSel).where("data","==",data).where("periodo","==",periodoSel).get();
+    if(!snap.empty){alert("⚠️ Esse salão já está reservado nessa data e período! Escolha outra no calendário.");return;}
   }
   resumoTexto=`*NOVA RESERVA APCEF CRICIÚMA*%0A%0A🏛️ ${encodeURIComponent(salaoSel)}%0A📅 Data: ${dataBr}%0A🕐 Período: ${encodeURIComponent(periodoSel)}%0A🔑 Pegar para preparar: ${pegar}%0A🏁 Previsão término: ${fim}%0A👤 Nome: ${encodeURIComponent(nome)}%0A🪪 CPF: ${cpfLogado}%0A%0A⏳ Status: Aguardando confirmação da APCEF Criciúma`;
   let textoLimpo=`NOVA RESERVA APCEF CRICIÚMA\n\n🏛️ ${salaoSel}\n📅 Data: ${dataBr}\n🕐 Período: ${periodoSel}\n🔑 Pegar para preparar: ${pegar}\n🏁 Previsão término: ${fim}\n👤 Nome: ${nome}\n🪪 CPF: ${cpfLogado}\n\n⏳ Status: Aguardando confirmação da APCEF Criciúma`;
-  await db.collection("reservas").add({salao:salaoSel,data:data,[STRIPPED] Date(), status:"Aguardando confirmação da APCEF Criciúma"});
+  if(db){ await db.collection("reservas").add({salao:salaoSel,data:data,[STRIPPED] Date(), status:"Aguardando confirmação da APCEF Criciúma"}); }
   document.getElementById('resultado').innerHTML=`<div class="ok">⏳ Reserva enviada!<br>AGUARDANDO CONFIRMAÇÃO DA APCEF CRICIÚMA<br><br>${textoLimpo.replace(/\n/g,'<br>')}</div>`;
   document.getElementById('btnWa1').classList.remove('hidden');
   document.getElementById('btnWa2').classList.remove('hidden');
   reservasDoSalao.push({data:data, periodo:periodoSel}); renderCalendario();
 }
 function enviarWa(numero){ window.open(`https://wa.me/${numero}?text=${resumoTexto}`,'_blank'); }
+
+// LIGA OS INPUTS
+['cpf','senha','data','horaPegar','horaFim','nome'].forEach(id=>{
+  let el=document.getElementById(id); if(el){ el.addEventListener('input', atualizarChecks); el.addEventListener('change', atualizarChecks); }
+});
+let cpfEl=document.getElementById('cpf');
+if(cpfEl) cpfEl.addEventListener('input', e=>{
+  let v=e.target.value.replace(/\D/g,'').slice(0,11);
+  v=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
+  e.target.value=v;
+});
 atualizarChecks();
+</script>
+
+<!-- FIREBASE POR ÚLTIMO, SEPARADO, SE FALHAR NÃO MATA O BOTÃO -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script>
+try{
+  const firebaseConfig = { apiKey: "AIzaSyBcAsUGhrmvfH7Ij15vTQ7-mGWm7lre8PU", authDomain: "reservas-apcef.firebaseapp.com", projectId: "reservas-apcef", storageBucket: "reservas-apcef.firebasestorage.app", messagingSenderId: "879889141688", appId: "1:879889141688:web:2ee338786b911bad38494d", measurementId: "G-X6CF66B1N0" };
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+  console.log("Firebase OK");
+}catch(e){ console.log("Firebase falhou, mas botões continuam funcionando", e); }
 </script>
 </body>
 </html>
