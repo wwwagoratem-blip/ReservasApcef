@@ -12,10 +12,8 @@ p.sub{text-align:center;color:#666;font-size:13px;margin:0 0 14px}
 label{font-weight:bold;font-size:13px;display:block;margin-top:12px}
 input{width:100%;padding:12px;border:2px solid #f59e0b;border-radius:10px;margin-top:5px;font-size:15px;background:#fff7ed;outline:none}
 input.ok-field{border:2px solid #2563eb !important;background:#e8f0ff !important}
-input.bad-field{border:2px solid #f59e0b !important;background:#fff7ed !important}
 button{width:100%;padding:13px;border:0;border-radius:10px;background:#0b5c3f;color:#fff;font-weight:bold;font-size:16px;margin-top:16px;cursor:pointer}
 button.wa{background:#25D366;margin-top:10px}
-button.master{background:#444;margin-top:10px}
 .saloes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
 .salao{border:2px solid #eee;border-radius:10px;padding:10px;text-align:center;cursor:pointer;font-size:13px}
 .salao.active{border-color:#2563eb;background:#e8f0ff;font-weight:bold}
@@ -49,34 +47,116 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 <label>Senha = Matrícula sem o C e sem o dígito (6 números) <span class="status" id="st-senha">🟠</span></label>
 <input id="senha" placeholder="Ex: 123456" maxlength="6" inputmode="numeric">
 <small>Ex: Matrícula C123456-7 → senha 123456</small>
-<button type="button" id="btnEntrar" onclick="fazerLogin()">Entrar</button>
+<button type="button" id="btnEntrar">Entrar</button>
 <p id="loginErro" style="color:#ea580c;font-size:13px"></p>
 <div class="masterBox">
 <hr>
 <h3 style="text-align:center;margin:0">🔐 Acesso APCEF</h3>
-<p style="text-align:center;font-size:12px;color:#666;margin:4px 0">Somente para quem gerencia as reservas</p>
 <label>Senha Master</label>
 <input id="senhaMaster" placeholder="Senha da APCEF" type="password">
-<button type="button" id="btnMaster" onclick="abrirMaster()">Ver todas as reservas</button>
+<button type="button" id="btnMaster">Ver todas as reservas</button>
 <p id="masterErro" style="color:#ea580c;font-size:13px"></p>
 </div>
 </div>
 <div id="masterPanel" class="hidden">
 <h3>📋 Todas as Reservas - APCEF Criciúma</h3>
-<button type="button" style="background:#eee;color:#333" onclick="voltarLogin()">⬅ Voltar para login</button>
+<button type="button" id="btnVoltar" style="background:#eee;color:#333">⬅ Voltar para login</button>
 <div id="listaReservas"></div>
 </div>
 <div id="reservaBox" class="hidden">
 <p id="bemvindo" style="font-weight:bold"></p>
 <label>Escolha o Salão <span class="status" id="st-salao">🟠</span></label>
 <div class="saloes">
-<div class="salao" onclick="selSalao(this,'Salão Grande - R$ 400,00')">Salão<br><b>Grande</b><br><b>R$ 400,00</b></div>
-<div class="salao" onclick="selSalao(this,'Salão Médio - R$ 300,00')">Salão<br><b>Médio</b><br><b>R$ 300,00</b></div>
-<div class="salao" onclick="selSalao(this,'Salão Pequeno - R$ 200,00')">Salão<br><b>Pequeno</b><br><b>R$ 200,00</b></div>
+<div class="salao" data-salao="Salão Grande - R$ 400,00">Salão<br><b>Grande</b><br><b>R$ 400,00</b></div>
+<div class="salao" data-salao="Salão Médio - R$ 300,00">Salão<br><b>Médio</b><br><b>R$ 300,00</b></div>
+<div class="salao" data-salao="Salão Pequeno - R$ 200,00">Salão<br><b>Pequeno</b><br><b>R$ 200,00</b></div>
 </div>
 <div id="calBox" class="hidden">
 <label>📅 Calendário - veja as datas livres desse salão</label>
-<div class="cal-head"><button type="button" onclick="mudarMes(-1)">◀</button><b id="mesLabel"></b><button type="button" onclick="mudarMes(1)">▶</button></div>
+<div class="cal-head"><button type="button" id="btnMesMenos">◀</button><b id="mesLabel"></b><button type="button" id="btnMesMais">▶</button></div>
 <div class="cal-grid"><b>D</b><b>S</b><b>T</b><b>Q</b><b>Q</b><b>S</b><b>S</b></div>
 <div class="cal-grid" id="calGrid"></div>
-<p
+<p class="legenda">🟢 Verde = livre &nbsp; 🔴 Vermelho = já reservado</p>
+</div>
+<label>Data da Festa <span class="status" id="st-data">🟠</span></label>
+<input type="date" id="data">
+<label>Período <span class="status" id="st-periodo">🟠</span></label>
+<div class="periodos">
+<div data-periodo="Almoço">☀️ Almoço</div>
+<div data-periodo="Jantar">🌙 Jantar</div>
+<div data-periodo="Dia Inteiro">🕐 Dia Inteiro</div>
+</div>
+<label>Que horas vai pegar para iniciar a preparação? <span class="status" id="st-pegar">🟠</span></label>
+<input type="time" id="horaPegar">
+<label>Previsão de término da festa? <span class="status" id="st-fim">🟠</span></label>
+<input type="time" id="horaFim">
+<label>Nome de quem vai usar <span class="status" id="st-nome">🟠</span></label>
+<input id="nome" placeholder="Nome completo">
+<button type="button" id="btnReservar">Reservar Salão</button>
+<div id="resultado"></div>
+<button type="button" class="wa hidden" id="btnWa1">📲 Enviar resumo para APCEF Criciúma</button>
+<button type="button" class="wa hidden" id="btnWa2">📲 Enviar resumo - 2ª opção APCEF</button>
+<button type="button" id="btnSair" style="background:#eee;color:#333">Sair / Nova Reserva</button>
+</div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script>
+let salaoSel="", periodoSel="", cpfLogado="", resumoTexto="";
+let mesAtual = new Date(); mesAtual.setDate(1);
+let reservasDoSalao = [];
+const SENHA_MASTER = "apcef123";
+let db = null;
+try{
+  const firebaseConfig = { apiKey: "AIzaSyBcAsUGhrmvfH7Ij15vTQ7-mGWm7lre8PU", authDomain: "reservas-apcef.firebaseapp.com", projectId: "reservas-apcef", storageBucket: "reservas-apcef.firebasestorage.app", messagingSenderId: "879889141688", appId: "1:879889141688:web:2ee338786b911bad38494d", measurementId: "G-X6CF66B1N0" };
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+}catch(e){ console.log("Firebase falhou", e); }
+function marca(idInput, idStatus, valido){
+  let inp = document.getElementById(idInput); let st = document.getElementById(idStatus);
+  if(!inp || !st) return;
+  if(valido){ inp.classList.add('ok-field'); st.innerText='🔵'; }
+  else { inp.classList.remove('ok-field'); st.innerText='🟠'; }
+}
+function marcaSimples(idStatus, valido){ let st=document.getElementById(idStatus); if(st) st.innerText= valido ? '🔵' : '🟠'; }
+function atualizarChecks(){
+  let cpfEl=document.getElementById('cpf'); let senhaEl=document.getElementById('senha');
+  if(cpfEl) marca('cpf','st-cpf', cpfEl.value.replace(/\D/g,'').length===11);
+  if(senhaEl) marca('senha','st-senha', senhaEl.value.replace(/\D/g,'').length===6);
+  marcaSimples('st-salao', !!salaoSel);
+  let d=document.getElementById('data'); if(d) marca('data','st-data', !!d.value);
+  marcaSimples('st-periodo', !!periodoSel);
+  let p=document.getElementById('horaPegar'); if(p) marca('horaPegar','st-pegar', !!p.value);
+  let f=document.getElementById('horaFim'); if(f) marca('horaFim','st-fim', !!f.value);
+  let n=document.getElementById('nome'); if(n) marca('nome','st-nome', n.value.trim().length>2);
+}
+function fazerLogin(){
+  alert('BOTÃO CLICOU - AGORA VAI TESTAR O LOGIN');
+  document.getElementById('loginErro').innerText="";
+  atualizarChecks();
+  let cpf=document.getElementById('cpf').value.replace(/\D/g,'');
+  let senha=document.getElementById('senha').value.replace(/\D/g,'');
+  if(cpf.length!==11){document.getElementById('loginErro').innerText="CPF precisa ter 11 números";return;}
+  if(senha.length!==6){document.getElementById('loginErro').innerText="Senha precisa ter 6 números";return;}
+  cpfLogado=cpf;
+  document.getElementById('loginBox').classList.add('hidden');
+  document.getElementById('reservaBox').classList.remove('hidden');
+  document.getElementById('bemvindo').innerText="Olá! CPF: "+document.getElementById('cpf').value;
+  atualizarChecks();
+}
+function abrirMaster(){
+  document.getElementById('masterErro').innerText="";
+  let s=document.getElementById('senhaMaster').value.trim();
+  if(s!==SENHA_MASTER){ document.getElementById('masterErro').innerText="Senha master errada. Tente novamente."; return; }
+  document.getElementById('loginBox').classList.add('hidden');
+  document.getElementById('masterPanel').classList.remove('hidden');
+  carregarReservas();
+}
+function selSalao(txt, el){
+  document.querySelectorAll('.salao').forEach(d=>d.classList.remove('active'));el.classList.add('active');salaoSel=txt;atualizarChecks();
+  document.getElementById('calBox').classList.remove('hidden');
+  if(db){ db.collection("reservas").where("salao","==",salaoSel).get().then(snap=>{ reservasDoSalao = snap.docs.map(d=>d.data()); renderCalendario(); }).catch(e=>{ renderCalendario(); }); }
+  else renderCalendario();
+}
+function selPeriodo(txt, el){document.querySelectorAll('.periodos div').forEach(d=>d.classList.remove('active'));el.classList.add('active');periodoSel=txt;atualizarChecks();}
+function mudarMes(n){ mesAtual.setMonth(mesAtual.get
