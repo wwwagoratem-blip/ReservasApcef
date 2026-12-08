@@ -60,6 +60,8 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 </div>
 <div id="masterPanel" class="hidden">
 <h3>📋 Todas as Reservas - APCEF Criciúma</h3>
+<button type="button" style="background:#2563eb" onclick="baixarBackup()">📥 Baixar Backup - Todas as Reservas (Excel / Imprimir)</button>
+<button type="button" style="background:#eee;color:#333" onclick="window.print()">🖨️ Imprimir essa página</button>
 <button type="button" style="background:#eee;color:#333" onclick="voltarLogin()">⬅ Voltar para login</button>
 <div id="listaReservas"></div>
 </div>
@@ -224,6 +226,23 @@ async function recusarReserva(id, r){
 async function excluirReserva(id){
   if(!confirm("Excluir essa reserva?")) return;
   try{ await db.collection("reservas").doc(id).delete(); alert("🗑 Reserva excluída!"); carregarReservas(); }catch(e){ alert("Erro ao excluir: "+e.message); }
+}
+async function baixarBackup(){
+  if(!db){ alert("Firebase não carregou. Recarregue a página."); return; }
+  let snap = await db.collection("reservas").get();
+  if(snap.empty){ alert("Nenhuma reserva para baixar."); return; }
+  let csv = "Salao;Data;Periodo;Pegar;Fim;Nome;CPF;Telefone;Status\n";
+  snap.forEach(doc=>{
+    let r = doc.data();
+    csv += (r.salao||"") + ";" + (r.data||"") + ";" + (r.periodo||"") + ";" + (r.horaPegar||"") + ";" + (r.horaFim||"") + ";" + (r.nome||"") + ";" + (r.cpf||"") + ";" + (r.telefone||"") + ";" + (r.status||"") + "\n";
+  });
+  let blob = new Blob(["\ufeff"+csv], {type:"text/csv;charset=utf-8"});
+  let link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  let hoje = new Date().toISOString().slice(0,10);
+  link.download = "backup-apcef-" + hoje + ".csv";
+  link.click();
+  alert("✅ Backup baixado! Salva esse arquivo no seu celular ou computador. É a sua cópia de segurança.");
 }
 async function carregarReservas(){
   let box=document.getElementById('listaReservas');
