@@ -35,6 +35,8 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 .reservaItem{border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:10px;font-size:13px;white-space:pre-line}
 .reservaItem button{padding:8px;font-size:13px;margin-top:6px}
 .btnConf{background:#0b5c3f}.btnRec{background:#dc2626}.btnExc{background:#999}.btnLembrete{background:#25D366}.btnFaxina{background:#7c3aed}
+.master-cal-item{border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:8px;font-size:12px;background:#f9fafb}
+.master-cal-dia{font-weight:bold;color:#0b5c3f;font-size:13px}
 </style>
 </head>
 <body>
@@ -60,8 +62,14 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 </div>
 <div id="masterPanel" class="hidden">
 <h3>📋 Todas as Reservas - APCEF Criciúma</h3>
-<button type="button" style="background:#2563eb" onclick="baixarBackup()">📥 Baixar Backup - Todas as Reservas (Excel / Imprimir)</button>
+<button type="button" style="background:#2563eb" onclick="baixarBackup()">📥 Baixar Backup - Todas as Reservas (Ativas + Arquivadas)</button>
 <button type="button" style="background:#eee;color:#333" onclick="window.print()">🖨️ Imprimir essa página</button>
+<div style="border:1px solid #ddd;border-radius:12px;padding:12px;margin-top:14px;background:#fff">
+<h3 style="margin:0;text-align:center">📅 Calendário Geral - Visão do Mês</h3>
+<p style="font-size:12px;text-align:center;color:#666;margin:6px 0">Todos os dias reservados, com nome e período</p>
+<div class="cal-head"><button type="button" onclick="mudarMesMaster(-1)">◀</button><b id="mesLabelMaster"></b><button type="button" onclick="mudarMesMaster(1)">▶</button></div>
+<div id="calMasterLista"></div>
+</div>
 <button type="button" style="background:#eee;color:#333" onclick="voltarLogin()">⬅ Voltar para login</button>
 <div id="listaReservas"></div>
 </div>
@@ -110,9 +118,32 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 <script>
 let salaoSel="", periodoSel="", cpfLogado="", resumoTexto="";
 let mesAtual = new Date(); mesAtual.setDate(1);
+let mesMaster = new Date(); mesMaster.setDate(1);
 let reservasDoSalao = [];
+let todasReservasMaster = [];
 const SENHA_MASTER = "apcef123";
 let db = null;
+function tipoSalao(nome){
+  if(!nome) return "";
+  if(nome.indexOf("todos os espaços")>=0) return "TODO";
+  if(nome.indexOf("Churrasqueira")>=0) return "CHURRAS";
+  if(nome.indexOf("Grande")>=0) return "GRANDE";
+  if(nome.indexOf("Vidro")>=0) return "VIDRO";
+  return "";
+}
+function diaBloqueadoPara(salaoSelecionado, reservasDoDia){
+  if(!reservasDoDia || reservasDoDia.length===0) return false;
+  let tipoSel = tipoSalao(salaoSelecionado);
+  for(let i=0;i<reservasDoDia.length;i++){
+    let tipoExist = tipoSalao(reservasDoDia[i].salao);
+    if(tipoExist==="TODO") return true;
+    if(tipoSel==="TODO") return true;
+    if(tipoSel==="CHURRAS" && tipoExist==="CHURRAS") return true;
+    if(tipoSel==="GRANDE" && (tipoExist==="GRANDE" || tipoExist==="VIDRO")) return true;
+    if(tipoSel==="VIDRO" && (tipoExist==="VIDRO" || tipoExist==="GRANDE")) return true;
+  }
+  return false;
+}
 function fazerLogin(){
   let cpf=document.getElementById('cpf').value.replace(/\D/g,'');
   let senha=document.getElementById('senha').value.replace(/\D/g,'');
@@ -155,11 +186,12 @@ function atualizarChecks(){
 function selSalao(el,txt){
   document.querySelectorAll('.salao').forEach(d=>d.classList.remove('active'));el.classList.add('active');salaoSel=txt;atualizarChecks();
   document.getElementById('calBox').classList.remove('hidden');
-  if(db){ db.collection("reservas").where("salao","==",salaoSel).get().then(snap=>{ reservasDoSalao = snap.docs.map(d=>d.data()); renderCalendario(); }).catch(e=>{ renderCalendario(); }); }
+  if(db){ db.collection("reservas").get().then(snap=>{ reservasDoSalao = snap.docs.map(d=>d.data()); renderCalendario(); }).catch(e=>{ renderCalendario(); }); }
   else renderCalendario();
 }
 function selPeriodo(el,txt){document.querySelectorAll('.periodos div').forEach(d=>d.classList.remove('active'));el.classList.add('active');periodoSel=txt;atualizarChecks();}
 function mudarMes(n){ mesAtual.setMonth(mesAtual.getMonth()+n); renderCalendario(); }
+function mudarMesMaster(n){ mesMaster.setMonth(mesMaster.getMonth()+n); renderCalendarioMaster(); }
 function renderCalendario(){
   let ano=mesAtual.getFullYear(), mes=mesAtual.getMonth();
   document.getElementById('mesLabel').innerText = mesAtual.toLocaleDateString('pt-BR',{month:'long', year:'numeric'});
@@ -172,7 +204,7 @@ function renderCalendario(){
     let dt=new Date(ano,mes,d);
     let isoLocal = ano+'-'+String(mes+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
     let ocupadas = reservasDoSalao.filter(r=>r.data===isoLocal);
-    let bloqueado = ocupadas.some(r=>r.periodo==='Dia Inteiro') || (ocupadas.some(r=>r.periodo==='Almoço') && ocupadas.some(r=>r.periodo==='Jantar'));
+    let bloqueado = diaBloqueadoPara(salaoSel, ocupadas);
     let div=document.createElement('div');
     div.className='cal-day '+(dt<hoje?'passado':(bloqueado?'ocupado':'livre'));
     if(document.getElementById('data').value===isoLocal) div.classList.add('selecionado');
@@ -180,6 +212,27 @@ function renderCalendario(){
     if(!bloqueado && dt>=hoje){ div.onclick=()=>{ document.getElementById('data').value=isoLocal; atualizarChecks(); renderCalendario(); }; }
     grid.appendChild(div);
   }
+}
+function renderCalendarioMaster(){
+  let ano=mesMaster.getFullYear(), mes=mesMaster.getMonth();
+  document.getElementById('mesLabelMaster').innerText = mesMaster.toLocaleDateString('pt-BR',{month:'long', year:'numeric'});
+  let box=document.getElementById('calMasterLista');
+  if(!todasReservasMaster || todasReservasMaster.length===0){ box.innerHTML="<p style='font-size:13px;text-align:center'>Nenhuma reserva neste mês.</p>"; return; }
+  let filtradas = todasReservasMaster.filter(r=>{
+    if(!r.data) return false;
+    let partes=r.data.split('-'); if(partes.length!==3) return false;
+    return parseInt(partes[0])===ano && parseInt(partes[1])===mes+1;
+  });
+  filtradas.sort((a,b)=> (a.data||'').localeCompare(b.data||''));
+  if(filtradas.length===0){ box.innerHTML="<p style='font-size:13px;text-align:center'>Nenhuma reserva neste mês.</p>"; return; }
+  box.innerHTML="";
+  filtradas.forEach(r=>{
+    let dataBr = r.data ? r.data.split('-').reverse().join('/') : '';
+    let div=document.createElement('div'); div.className='master-cal-item';
+    let icone = r.periodo==='Almoço' ? '☀️' : (r.periodo==='Jantar' ? '🌙' : '🕐');
+    div.innerHTML="<span class='master-cal-dia'>📅 "+dataBr+" - "+icone+" "+(r.periodo||'')+"</span><br>👤 "+(r.nome||'')+"<br>🏛️ "+(r.salao||'')+"<br>⏳ "+(r.status||'');
+    box.appendChild(div);
+  });
 }
 function formatarWaBR(tel){
   let soNum = (tel||'').replace(/\D/g,'');
@@ -223,18 +276,29 @@ async function recusarReserva(id, r){
     carregarReservas();
   }catch(e){ alert("Erro ao recusar: "+e.message); }
 }
-async function excluirReserva(id){
-  if(!confirm("Excluir essa reserva?")) return;
-  try{ await db.collection("reservas").doc(id).delete(); alert("🗑 Reserva excluída!"); carregarReservas(); }catch(e){ alert("Erro ao excluir: "+e.message); }
+async function excluirReserva(id, r){
+  if(!confirm("Arquivar essa reserva? Ela vai sair da sua tela principal, mas vai continuar no Backup e no Calendário Geral.")) return;
+  try{
+    let dados = Object.assign({}, r, {status: r.status || "Arquivada", arquivadaEm: new Date().toISOString()});
+    await db.collection("reservas_historico").add(dados);
+    await db.collection("reservas").doc(id).delete();
+    alert("✅ Arquivada! Sua tela ficou limpa, mas ela continua no Backup.");
+    carregarReservas();
+  }catch(e){ alert("Erro ao arquivar: "+e.message); }
 }
 async function baixarBackup(){
   if(!db){ alert("Firebase não carregou. Recarregue a página."); return; }
-  let snap = await db.collection("reservas").get();
-  if(snap.empty){ alert("Nenhuma reserva para baixar."); return; }
-  let csv = "Salao;Data;Periodo;Pegar;Fim;Nome;CPF;Telefone;Status\n";
-  snap.forEach(doc=>{
+  let snapAtivas = await db.collection("reservas").get();
+  let snapHist = await db.collection("reservas_historico").get();
+  if(snapAtivas.empty && snapHist.empty){ alert("Nenhuma reserva para baixar."); return; }
+  let csv = "Salao;Data;Periodo;Pegar;Fim;Nome;CPF;Telefone;Status;Tipo\n";
+  snapAtivas.forEach(doc=>{
     let r = doc.data();
-    csv += (r.salao||"") + ";" + (r.data||"") + ";" + (r.periodo||"") + ";" + (r.horaPegar||"") + ";" + (r.horaFim||"") + ";" + (r.nome||"") + ";" + (r.cpf||"") + ";" + (r.telefone||"") + ";" + (r.status||"") + "\n";
+    csv += (r.salao||"") + ";" + (r.data||"") + ";" + (r.periodo||"") + ";" + (r.horaPegar||"") + ";" + (r.horaFim||"") + ";" + (r.nome||"") + ";" + (r.cpf||"") + ";" + (r.telefone||"") + ";" + (r.status||"") + ";Ativa\n";
+  });
+  snapHist.forEach(doc=>{
+    let r = doc.data();
+    csv += (r.salao||"") + ";" + (r.data||"") + ";" + (r.periodo||"") + ";" + (r.horaPegar||"") + ";" + (r.horaFim||"") + ";" + (r.nome||"") + ";" + (r.cpf||"") + ";" + (r.telefone||"") + ";" + (r.status||"") + ";Arquivada\n";
   });
   let blob = new Blob(["\ufeff"+csv], {type:"text/csv;charset=utf-8"});
   let link = document.createElement("a");
@@ -242,14 +306,18 @@ async function baixarBackup(){
   let hoje = new Date().toISOString().slice(0,10);
   link.download = "backup-apcef-" + hoje + ".csv";
   link.click();
-  alert("✅ Backup baixado! Salva esse arquivo no seu celular ou computador. É a sua cópia de segurança.");
+  alert("✅ Backup baixado com Ativas + Arquivadas! Salva esse arquivo, é sua cópia completa.");
 }
 async function carregarReservas(){
   let box=document.getElementById('listaReservas');
   if(!db){ box.innerHTML="<p>Firebase não carregou. Recarregue a página.</p>"; return; }
   box.innerHTML="Carregando...";
   let snap=await db.collection("reservas").get();
-  if(snap.empty){ box.innerHTML="<p>Nenhuma reserva ainda.</p>"; return; }
+  let snapHist=await db.collection("reservas_historico").get().catch(()=>null);
+  todasReservasMaster = snap.docs.map(d=>d.data());
+  if(snapHist){ snapHist.forEach(d=>{ todasReservasMaster.push(d.data()); }); }
+  renderCalendarioMaster();
+  if(snap.empty){ box.innerHTML="<p>Nenhuma reserva ativa. As arquivadas continuam no Backup e no Calendário.</p>"; return; }
   box.innerHTML="";
   snap.forEach(doc=>{
     let r=doc.data();
@@ -259,7 +327,7 @@ async function carregarReservas(){
     let b2=document.createElement('button'); b2.className='btnRec'; b2.innerText='❌ Recusar e avisar no WhatsApp'; b2.onclick=()=>recusarReserva(doc.id, r);
     let b3=document.createElement('button'); b3.className='btnLembrete'; b3.innerText='🔔 Enviar lembrete no WhatsApp'; b3.onclick=()=>enviarMsgPessoa(r, 'lembrete');
     let b5=document.createElement('button'); b5.className='btnFaxina'; b5.innerText='🧹 Avisar Faxina no WhatsApp'; b5.onclick=()=>enviarFaxina(r);
-    let b4=document.createElement('button'); b4.className='btnExc'; b4.innerText='🗑 Excluir'; b4.onclick=()=>excluirReserva(doc.id);
+    let b4=document.createElement('button'); b4.className='btnExc'; b4.innerText='📥 Arquivar - Tirar da tela mas manter no Backup'; b4.onclick=()=>excluirReserva(doc.id, r);
     div.appendChild(b1); div.appendChild(b2); div.appendChild(b3); div.appendChild(b5); div.appendChild(b4);
     box.appendChild(div);
   });
@@ -275,13 +343,9 @@ async function salvarReserva(){
   if(telefone.replace(/\D/g,'').length<10){alert("Telefone inválido. Coloca com DDD, ex: (48) 99999-9999");return;}
   let dataBr=data.split('-').reverse().join('/');
   if(db){
-    let snap=await db.collection("reservas").where("salao","==",salaoSel).where("data","==",data).get();
+    let snap=await db.collection("reservas").where("data","==",data).get();
     let ocupadas = snap.docs.map(d=>d.data());
-    let jaTemDiaInteiro = ocupadas.some(r=>r.periodo==='Dia Inteiro');
-    let jaTemMesmoPeriodo = ocupadas.some(r=>r.periodo===periodoSel);
-    let jaTemAlmocoEJantar = ocupadas.some(r=>r.periodo==='Almoço') && ocupadas.some(r=>r.periodo==='Jantar');
-    if(jaTemDiaInteiro || jaTemMesmoPeriodo || jaTemAlmocoEJantar){ alert("⚠️ Esse salão já está reservado nessa data e período!"); return; }
-    if(periodoSel==='Dia Inteiro' && ocupadas.length>0){ alert("⚠️ Esse dia já tem reserva de Almoço ou Jantar!"); return; }
+    if(diaBloqueadoPara(salaoSel, ocupadas)){ alert("⚠️ Esse dia já está reservado para esse espaço! Lembrete: Churrasqueira pode dividir o dia com Salão Grande ou Salão de Vidro, mas Salão Grande e Salão de Vidro não dividem o dia entre si, e o Espaço Todo precisa do dia livre. Escolha outra data."); return; }
   }
   resumoTexto="*NOVA RESERVA APCEF CRICIÚMA*%0A%0A🏛️ "+encodeURIComponent(salaoSel)+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(periodoSel)+"%0A🔑 Pegar para preparar: "+pegar+"%0A🏁 Previsão término: "+fim+"%0A👤 Nome: "+encodeURIComponent(nome)+"%0A🪪 CPF: "+cpfLogado+"%0A📱 Telefone: "+encodeURIComponent(telefone)+"%0A%0A⏳ Status: Aguardando confirmação da APCEF Criciúma";
   let textoLimpo="NOVA RESERVA APCEF CRICIÚMA\n\n🏛️ "+salaoSel+"\n📅 Data: "+dataBr+"\n🕐 Período: "+periodoSel+"\n🔑 Pegar para preparar: "+pegar+"\n🏁 Previsão término: "+fim+"\n👤 Nome: "+nome+"\n🪪 CPF: "+cpfLogado+"\n📱 Telefone: "+telefone+"\n\n⏳ Status: Aguardando confirmação da APCEF Criciúma";
@@ -289,7 +353,7 @@ async function salvarReserva(){
   document.getElementById('resultado').innerHTML="<div class='ok'>⏳ Reserva enviada!<br>"+textoLimpo.replace(/\n/g,'<br>')+"<br><br>📲 <b>Abrindo o WhatsApp da APCEF para avisar...</b><br>É só apertar Enviar no WhatsApp que abrir.</div>";
   document.getElementById('btnWa1').classList.remove('hidden');
   document.getElementById('btnWa2').classList.remove('hidden');
-  reservasDoSalao.push({data:data, periodo:periodoSel}); renderCalendario();
+  reservasDoSalao.push({salao:salaoSel, data:data, periodo:periodoSel}); renderCalendario();
   window.open("https://wa.me/5548996145715?text="+resumoTexto, "_blank");
 }
 function enviarWa(numero){ window.open("https://wa.me/"+numero+"?text="+resumoTexto,'_blank'); }
