@@ -13,6 +13,7 @@ label{font-weight:bold;font-size:13px;display:block;margin-top:12px}
 input{width:100%;padding:12px;border:2px solid #f59e0b;border-radius:10px;margin-top:5px;font-size:15px;background:#fff7ed;outline:none}
 input.ok-field{border:2px solid #2563eb !important;background:#e8f0ff !important}
 button{width:100%;padding:13px;border:0;border-radius:10px;background:#0b5c3f;color:#fff;font-weight:bold;font-size:16px;margin-top:16px;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
 button.wa{background:#25D366;margin-top:10px}
 .saloes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .salao{border:2px solid #eee;border-radius:10px;padding:10px;text-align:center;cursor:pointer;font-size:13px}
@@ -49,14 +50,14 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 <label>Senha = Matrícula sem o C e sem o dígito (6 números) <span class="status" id="st-senha">🟠</span></label>
 <input id="senha" placeholder="Ex: 123456" maxlength="6" inputmode="numeric">
 <small>Ex: Matrícula C123456-7 → senha 123456</small>
-<button type="button" onclick="fazerLogin()">Entrar</button>
+<button type="button" id="btnEntrar" onclick="fazerLogin()">Entrar</button>
 <p id="loginErro" style="color:#ea580c;font-size:13px"></p>
 <div class="masterBox">
 <hr>
 <h3 style="text-align:center;margin:0">🔐 Acesso APCEF</h3>
 <label>Senha Master</label>
 <input id="senhaMaster" placeholder="Senha da APCEF" type="password">
-<button type="button" onclick="abrirMaster()">Ver todas as reservas</button>
+<button type="button" id="btnMaster" onclick="abrirMaster()">Ver todas as reservas</button>
 <p id="masterErro" style="color:#ea580c;font-size:13px"></p>
 </div>
 </div>
@@ -182,6 +183,8 @@ function atualizarChecks(){
   let f=document.getElementById('horaFim'); if(f) marca('horaFim','st-fim', !!f.value);
   let n=document.getElementById('nome'); if(n) marca('nome','st-nome', n.value.trim().length>2);
   let t=document.getElementById('telefone'); if(t) marca('telefone','st-tel', t.value.replace(/\D/g,'').length>=10);
+  let be=document.getElementById('btnEntrar'); if(be){ be.disabled=false; be.style.pointerEvents='auto'; be.style.opacity='1'; }
+  let bm=document.getElementById('btnMaster'); if(bm){ bm.disabled=false; bm.style.pointerEvents='auto'; bm.style.opacity='1'; }
 }
 function selSalao(el,txt){
   document.querySelectorAll('.salao').forEach(d=>d.classList.remove('active'));el.classList.add('active');salaoSel=txt;atualizarChecks();
@@ -249,4 +252,134 @@ function enviarMsgPessoa(r, tipo){
   if(tipo==='confirmada'){
     msg = "Olá "+(r.nome||'')+"! ✅ *Sua reserva na APCEF Criciúma foi CONFIRMADA!*%0A%0A🏛️ "+encodeURIComponent(r.salao||'')+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(r.periodo||'')+"%0A🔑 Pegar para preparar: "+(r.horaPegar||'')+"%0A🏁 Previsão término: "+(r.horaFim||'')+"%0A%0AQualquer dúvida, fala com a APCEF Criciúma! 😊";
   } else if(tipo==='recusada'){
-    msg = "Olá "+(r.nome||'')+"
+    msg = "Olá "+(r.nome||'')+"! ❌ *Sua reserva na APCEF Criciúma não pôde ser confirmada.*%0A%0A🏛️ "+encodeURIComponent(r.salao||'')+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(r.periodo||'')+"%0A%0APor favor, entre em contato com a APCEF Criciúma para escolher outra data.";
+  } else if(tipo==='lembrete'){
+    msg = "Olá "+(r.nome||'')+"! 🔔 *Lembrete da APCEF Criciúma*%0A%0A🏛️ Sua reserva é em breve:%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(r.periodo||'')+"%0A🔑 Pegar para preparar: "+(r.horaPegar||'')+"%0A🏁 Previsão término: "+(r.horaFim||'')+"%0A%0AEstamos te esperando! 😊";
+  }
+  window.open("https://wa.me/"+tel+"?text="+msg, "_blank");
+}
+function enviarFaxina(r){
+  let dataBr = r.data ? r.data.split('-').reverse().join('/') : '';
+  let msg = "Oi! 🧹 *Aviso para Faxina - APCEF Criciúma*%0A%0A🏛️ "+encodeURIComponent(r.salao||'')+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(r.periodo||'')+"%0A🔑 Pegar para preparar: "+(r.horaPegar||'')+"%0A🏁 Previsão término: "+(r.horaFim||'')+"%0A👤 Quem vai usar: "+encodeURIComponent(r.nome||'')+"%0A%0A✅ Reserva CONFIRMADA. Precisa deixar limpo antes e depois. Obrigada!";
+  window.open("https://wa.me/?text="+msg, "_blank");
+}
+async function confirmarReserva(id, r){
+  try{
+    await db.collection("reservas").doc(id).set({status:"Confirmada pela APCEF Criciúma"}, {merge:true});
+    alert("✅ Reserva confirmada! Agora vou abrir o WhatsApp da pessoa para avisar.");
+    enviarMsgPessoa(r, 'confirmada');
+    carregarReservas();
+  }catch(e){ alert("Erro ao confirmar: "+e.message); }
+}
+async function recusarReserva(id, r){
+  try{
+    await db.collection("reservas").doc(id).set({status:"Recusada pela APCEF Criciúma"}, {merge:true});
+    alert("❌ Reserva recusada! Agora vou abrir o WhatsApp da pessoa para avisar.");
+    enviarMsgPessoa(r, 'recusada');
+    carregarReservas();
+  }catch(e){ alert("Erro ao recusar: "+e.message); }
+}
+async function excluirReserva(id, r){
+  if(!confirm("Arquivar essa reserva? Ela vai sair da sua tela principal, mas vai continuar no Backup e no Calendário Geral.")) return;
+  try{
+    await db.collection("reservas").doc(id).set({status:"Arquivada", arquivadaEm: new Date().toISOString()}, {merge:true});
+    alert("✅ Arquivada! Sua tela ficou limpa, mas ela continua no Backup.");
+    carregarReservas();
+  }catch(e){ alert("Erro ao arquivar: "+e.message); }
+}
+async function baixarBackup(){
+  if(!db){ alert("Firebase não carregou. Recarregue a página."); return; }
+  let snapAtivas = await db.collection("reservas").get();
+  if(snapAtivas.empty){ alert("Nenhuma reserva para baixar."); return; }
+  let csv = "Salao;Data;Periodo;Pegar;Fim;Nome;CPF;Telefone;Status;Tipo\n";
+  snapAtivas.forEach(doc=>{
+    let r = doc.data();
+    let tipo = (r.status==="Arquivada") ? "Arquivada" : "Ativa";
+    csv += (r.salao||"") + ";" + (r.data||"") + ";" + (r.periodo||"") + ";" + (r.horaPegar||"") + ";" + (r.horaFim||"") + ";" + (r.nome||"") + ";" + (r.cpf||"") + ";" + (r.telefone||"") + ";" + (r.status||"") + ";" + tipo + "\n";
+  });
+  let blob = new Blob(["\ufeff"+csv], {type:"text/csv;charset=utf-8"});
+  let link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  let hoje = new Date().toISOString().slice(0,10);
+  link.download = "backup-apcef-" + hoje + ".csv";
+  link.click();
+  alert("✅ Backup baixado com Ativas + Arquivadas! Salva esse arquivo, é sua cópia completa.");
+}
+async function carregarReservas(){
+  let box=document.getElementById('listaReservas');
+  if(!db){ box.innerHTML="<p>Firebase não carregou. Recarregue a página.</p>"; return; }
+  box.innerHTML="Carregando...";
+  let snap=await db.collection("reservas").get();
+  todasReservasMaster = snap.docs.map(d=>d.data());
+  renderCalendarioMaster();
+  let ativas = snap.docs.filter(d=>d.data().status!=="Arquivada");
+  if(ativas.length===0){ box.innerHTML="<p>Nenhuma reserva ativa. As arquivadas continuam no Backup e no Calendário.</p>"; return; }
+  box.innerHTML="";
+  ativas.forEach(doc=>{
+    let r=doc.data();
+    let div=document.createElement('div'); div.className='reservaItem';
+    div.innerHTML="<b>"+(r.salao||'')+"</b>\n📅 "+(r.data?r.data.split('-').reverse().join('/'):'')+" - "+(r.periodo||'')+"\n👤 "+(r.nome||'')+" - CPF "+(r.cpf||'')+"\n📱 Telefone: "+(r.telefone||'Não informado')+"\n🔑 Pegar: "+(r.horaPegar||'')+" | 🏁 Fim: "+(r.horaFim||'')+"\n⏳ Status: "+(r.status||'Aguardando confirmação da APCEF Criciúma');
+    let b1=document.createElement('button'); b1.className='btnConf'; b1.innerText='✅ Confirmar e avisar no WhatsApp'; b1.onclick=()=>confirmarReserva(doc.id, r);
+    let b2=document.createElement('button'); b2.className='btnRec'; b2.innerText='❌ Recusar e avisar no WhatsApp'; b2.onclick=()=>recusarReserva(doc.id, r);
+    let b3=document.createElement('button'); b3.className='btnLembrete'; b3.innerText='🔔 Enviar lembrete no WhatsApp'; b3.onclick=()=>enviarMsgPessoa(r, 'lembrete');
+    let b5=document.createElement('button'); b5.className='btnFaxina'; b5.innerText='🧹 Avisar Faxina no WhatsApp'; b5.onclick=()=>enviarFaxina(r);
+    let b4=document.createElement('button'); b4.className='btnExc'; b4.innerText='📥 Arquivar - Tirar da tela mas manter no Backup'; b4.onclick=()=>excluirReserva(doc.id, r);
+    div.appendChild(b1); div.appendChild(b2); div.appendChild(b3); div.appendChild(b5); div.appendChild(b4);
+    box.appendChild(div);
+  });
+}
+async function salvarReserva(){
+  atualizarChecks();
+  let data=document.getElementById('data').value;
+  let pegar=document.getElementById('horaPegar').value;
+  let fim=document.getElementById('horaFim').value;
+  let nome=document.getElementById('nome').value.trim();
+  let telefone=document.getElementById('telefone').value.trim();
+  if(!salaoSel||!data||!periodoSel||!pegar||!fim||!nome||!telefone){alert("Preencha tudo, incluindo o telefone: olha onde ainda está 🟠 laranja");return;}
+  if(telefone.replace(/\D/g,'').length<10){alert("Telefone inválido. Coloca com DDD, ex: (48) 99999-9999");return;}
+  let dataBr=data.split('-').reverse().join('/');
+  if(db){
+    let snap=await db.collection("reservas").where("data","==",data).get();
+    let ocupadas = snap.docs.map(d=>d.data()).filter(r=>r.status!=="Arquivada");
+    if(diaBloqueadoPara(salaoSel, ocupadas)){ alert("⚠️ Esse dia já está reservado para esse espaço! Lembrete: Churrasqueira pode dividir o dia com Salão Grande ou Salão de Vidro, mas Salão Grande e Salão de Vidro não dividem o dia entre si, e o Espaço Todo precisa do dia livre. Escolha outra data."); return; }
+  }
+  resumoTexto="*NOVA RESERVA APCEF CRICIÚMA*%0A%0A🏛️ "+encodeURIComponent(salaoSel)+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(periodoSel)+"%0A🔑 Pegar para preparar: "+pegar+"%0A🏁 Previsão término: "+fim+"%0A👤 Nome: "+encodeURIComponent(nome)+"%0A🪪 CPF: "+cpfLogado+"%0A📱 Telefone: "+encodeURIComponent(telefone)+"%0A%0A⏳ Status: Aguardando confirmação da APCEF Criciúma";
+  let textoLimpo="NOVA RESERVA APCEF CRICIÚMA\n\n🏛️ "+salaoSel+"\n📅 Data: "+dataBr+"\n🕐 Período: "+periodoSel+"\n🔑 Pegar para preparar: "+pegar+"\n🏁 Previsão término: "+fim+"\n👤 Nome: "+nome+"\n🪪 CPF: "+cpfLogado+"\n📱 Telefone: "+telefone+"\n\n⏳ Status: Aguardando confirmação da APCEF Criciúma";
+  if(db){ await db.collection("reservas").add({salao:salaoSel, data:data, periodo:periodoSel, horaPegar:pegar, horaFim:fim, nome:nome, cpf:cpfLogado, telefone:telefone, status:"Aguardando confirmação da APCEF Criciúma"}); }
+  document.getElementById('resultado').innerHTML="<div class='ok'>⏳ Reserva enviada!<br>"+textoLimpo.replace(/\n/g,'<br>')+"<br><br>📲 <b>Abrindo o WhatsApp da APCEF para avisar...</b><br>É só apertar Enviar no WhatsApp que abrir.</div>";
+  document.getElementById('btnWa1').classList.remove('hidden');
+  document.getElementById('btnWa2').classList.remove('hidden');
+  reservasDoSalao.push({salao:salaoSel, data:data, periodo:periodoSel}); renderCalendario();
+  window.open("https://wa.me/5548996145715?text="+resumoTexto, "_blank");
+}
+function enviarWa(numero){ window.open("https://wa.me/"+numero+"?text="+resumoTexto,'_blank'); }
+try{
+  const firebaseConfig = { apiKey: "AIzaSyBcAsUGhrmvfH7Ij15vTQ7-mGWm7lre8PU", authDomain: "reservas-apcef.firebaseapp.com", projectId: "reservas-apcef", storageBucket: "reservas-apcef.firebasestorage.app", messagingSenderId: "879889141688", appId: "1:879889141688:web:2ee338786b911bad38494d", measurementId: "G-X6CF66B1N0" };
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+}catch(e){ console.log("Firebase falhou", e); }
+let cpfEl=document.getElementById('cpf');
+if(cpfEl) cpfEl.addEventListener('input', e=>{
+  let v=e.target.value.replace(/\D/g,'').slice(0,11);
+  v=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');
+  e.target.value=v;
+});
+let telEl=document.getElementById('telefone');
+if(telEl) telEl.addEventListener('input', e=>{
+  let v=e.target.value.replace(/\D/g,'').slice(0,11);
+  if(v.length>10) v=v.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3');
+  else if(v.length>6) v=v.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3');
+  else if(v.length>2) v=v.replace(/(\d{2})(\d{0,5})/,'($1) $2');
+  e.target.value=v;
+});
+['cpf','senha','data','horaPegar','horaFim','nome','telefone'].forEach(id=>{
+  let el=document.getElementById(id); if(el){ el.addEventListener('input', atualizarChecks); el.addEventListener('change', atualizarChecks); }
+});
+let btnEntrarEl=document.getElementById('btnEntrar');
+if(btnEntrarEl){ btnEntrarEl.disabled=false; btnEntrarEl.addEventListener('click', fazerLogin); }
+let btnMasterEl=document.getElementById('btnMaster');
+if(btnMasterEl){ btnMasterEl.disabled=false; btnMasterEl.addEventListener('click', abrirMaster); }
+atualizarChecks();
+</script>
+</body>
+</html>
