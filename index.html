@@ -38,12 +38,14 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 .master-cal-item{border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:8px;font-size:12px;background:#f9fafb}
 .master-cal-dia{font-weight:bold;color:#0b5c3f;font-size:13px}
 .capacidade{font-size:12px;color:#0b5c3f;font-weight:bold}
+.debug{background:#fef3c7;border:1px solid #f59e0b;padding:8px;border-radius:8px;font-size:12px;margin-top:8px}
 </style>
 </head>
 <body>
 <div class="card">
 <h1>🏛️ Reservas APCEF Criciúma</h1>
 <p class="sub">Salões de Festas - APCEF Criciúma</p>
+<p style="text-align:center;font-size:11px;color:#999">VERSÃO BLOQUEIO CORRIGIDO - 13/12 - Se não aparecer isso, está em cache velho</p>
 <div id="loginBox">
 <label>CPF (só números) <span class="status" id="st-cpf">🟠</span></label>
 <input id="cpf" placeholder="000.000.000-00" maxlength="14" inputmode="numeric">
@@ -83,12 +85,14 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 <div class="salao" onclick="selSalao(this,'Salão de Vidro - R$ 200,00')">Salão<br><b>de Vidro</b><br><b>R$ 200,00</b><br><span class="capacidade">👥 Até 40 pessoas</span></div>
 <div class="salao" onclick="selSalao(this,'Salão da Sala de Jogos - R$ 100,00')">Salão<br><b>da Sala de Jogos</b><br><b>R$ 100,00</b><br><span class="capacidade">👥 Até 20 pessoas</span></div>
 </div>
-<div id="calBox" class="hidden">
+<div id="calBox">
 <label>📅 Calendário - veja as datas livres desse espaço</label>
 <div class="cal-head"><button type="button" onclick="mudarMes(-1)">◀</button><b id="mesLabel"></b><button type="button" onclick="mudarMes(1)">▶</button></div>
 <div class="cal-grid"><b>D</b><b>S</b><b>T</b><b>Q</b><b>Q</b><b>S</b><b>S</b></div>
 <div class="cal-grid" id="calGrid"></div>
 <p class="legenda">🟢 Verde = livre &nbsp; 🔴 Vermelho = já reservado</p>
+<div id="debugCal" class="debug">Carregando reservas...</div>
+<div id="listaOcupadas" style="font-size:12px;margin-top:8px"></div>
 </div>
 <label>Data da Festa <span class="status" id="st-data">🟠</span></label>
 <input type="date" id="data">
@@ -117,12 +121,11 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <script>
-// CORREÇÃO DEFINITIVA DOS BOTÕES - NUNCA DESATIVAR
 function forcarBotoesAtivos(){
   var b1=document.getElementById('btnEntrar');
   var b2=document.getElementById('btnMaster');
-  if(b1){ b1.disabled=false; b1.removeAttribute('disabled'); b1.style.pointerEvents='auto'; b1.style.opacity='1'; b1.style.cursor='pointer'; }
-  if(b2){ b2.disabled=false; b2.removeAttribute('disabled'); b2.style.pointerEvents='auto'; b2.style.opacity='1'; b2.style.cursor='pointer'; }
+  if(b1){ b1.disabled=false; b1.removeAttribute('disabled'); b1.style.pointerEvents='auto'; b1.style.opacity='1'; }
+  if(b2){ b2.disabled=false; b2.removeAttribute('disabled'); b2.style.pointerEvents='auto'; b2.style.opacity='1'; }
 }
 setInterval(forcarBotoesAtivos, 500);
 let salaoSel="", periodoSel="", cpfLogado="", resumoTexto="";
@@ -130,6 +133,7 @@ let mesAtual = new Date(); mesAtual.setDate(1);
 let mesMaster = new Date(); mesMaster.setDate(1);
 let reservasDoSalao = [];
 let todasReservasMaster = [];
+let reservasCarregadas = false;
 const SENHA_MASTER = "apcef123";
 let db = null;
 function tipoSalao(nome){
@@ -144,10 +148,10 @@ function tipoSalao(nome){
 function diaBloqueadoPara(salaoSelecionado, reservasDoDia){
   if(!reservasDoDia || reservasDoDia.length===0) return false;
   let tipoSel = tipoSalao(salaoSelecionado);
-  if(!tipoSel) return false;
+  if(!tipoSel) return true;
   for(let i=0;i<reservasDoDia.length;i++){
     let tipoExist = tipoSalao(reservasDoDia[i].salao);
-    if(!tipoExist) continue;
+    if(!tipoExist) return true;
     if(tipoExist==="TODO" || tipoSel==="TODO") return true;
     if(tipoSel==="JOGOS" && tipoExist==="JOGOS") return true;
     if(tipoSel==="GRANDE" && (tipoExist==="GRANDE" || tipoExist==="VIDRO")) return true;
@@ -199,16 +203,19 @@ function atualizarChecks(){
   let t=document.getElementById('telefone'); if(t) marca('telefone','st-tel', t.value.replace(/\D/g,'').length>=10);
 }
 async function carregarTodasReservasCalendario(){
-  if(!db) return;
+  let dbg=document.getElementById('debugCal');
+  if(!db){ if(dbg) dbg.innerText="⚠️ Banco não carregou. Recarregue a página."; return; }
+  if(dbg) dbg.innerText="Carregando reservas do banco...";
   try{
     let snap = await db.collection("reservas").get();
     reservasDoSalao = snap.docs.map(d=>d.data()).filter(r=>r.status!=="Arquivada");
+    reservasCarregadas = true;
+    if(dbg) dbg.innerText="✅ Reservas carregadas: "+reservasDoSalao.length+" ativas no banco. Se aqui está 0 e você sabe que tem reserva, NÃO teste, recarregue.";
     renderCalendario();
-  }catch(e){ renderCalendario(); }
+  }catch(e){ reservasCarregadas=false; if(dbg) dbg.innerText="❌ Erro ao carregar: "+e.message+". Recarregue a página."; renderCalendario(); }
 }
 function selSalao(el,txt){
   document.querySelectorAll('.salao').forEach(d=>d.classList.remove('active'));el.classList.add('active');salaoSel=txt;atualizarChecks();
-  document.getElementById('calBox').classList.remove('hidden');
   carregarTodasReservasCalendario();
 }
 function selPeriodo(el,txt){document.querySelectorAll('.periodos div').forEach(d=>d.classList.remove('active'));el.classList.add('active');periodoSel=txt;atualizarChecks();}
@@ -232,8 +239,25 @@ function renderCalendario(){
     div.className='cal-day '+(dt<hoje?'passado':(bloqueado?'ocupado':'livre'));
     if(document.getElementById('data').value===isoLocal) div.classList.add('selecionado');
     div.innerText=d;
-    if(!bloqueado && dt>=hoje){ div.onclick=()=>{ document.getElementById('data').value=isoLocal; atualizarChecks(); renderCalendario(); }; }
+    if(!bloqueado && dt>=hoje){ div.onclick=()=>{ document.getElementById('data').value=isoLocal; atualizarChecks(); renderCalendario(); validarDataEscolhida(); }; }
+    else if(bloqueado && dt>=hoje){ div.onclick=()=>{ alert("⚠️ Dia "+d+"/"+(mes+1)+" já está reservado para esse espaço! Escolha outro dia."); }; }
     grid.appendChild(div);
+  }
+  let lista=document.getElementById('listaOcupadas');
+  if(lista){
+    let ocupMes = reservasDoSalao.filter(r=>{ if(!r.data) return false; let p=r.data.split('-'); return parseInt(p[0])===ano && parseInt(p[1])===mes+1; });
+    if(ocupMes.length===0) lista.innerHTML="Nenhuma reserva neste mês.";
+    else lista.innerHTML="<b>Datas ocupadas neste mês:</b><br>"+ocupMes.map(r=> "🔴 "+r.data.split('-').reverse().join('/')+" - "+(r.salao||'')+" - "+(r.periodo||'')).join("<br>");
+  }
+}
+function validarDataEscolhida(){
+  let data=document.getElementById('data').value;
+  if(!data || !salaoSel) return;
+  let ocupadas = reservasDoSalao.filter(r=>r.data===data);
+  if(diaBloqueadoPara(salaoSel, ocupadas)){
+    alert("⚠️ Essa data já está reservada para esse espaço! Escolha outra data.");
+    document.getElementById('data').value="";
+    atualizarChecks(); renderCalendario();
   }
 }
 function renderCalendarioMaster(){
@@ -358,16 +382,17 @@ async function salvarReserva(){
   if(!salaoSel||!data||!periodoSel||!pegar||!fim||!nome||!telefone){alert("Preencha tudo, incluindo o telefone: olha onde ainda está 🟠 laranja");return;}
   if(telefone.replace(/\D/g,'').length<10){alert("Telefone inválido. Coloca com DDD, ex: (48) 99999-9999");return;}
   let dataBr=data.split('-').reverse().join('/');
-  if(db){
+  if(!db){ alert("Banco não carregou. Recarregue a página e tente de novo."); return; }
+  try{
     let snap=await db.collection("reservas").where("data","==",data).get();
     let ocupadas = snap.docs.map(d=>d.data()).filter(r=>r.status!=="Arquivada");
     if(diaBloqueadoPara(salaoSel, ocupadas)){
       let lista = ocupadas.map(o=> "• " + (o.salao||'') + " - " + (o.periodo||'') + " - " + (o.nome||'')).join("\n");
-      alert("⚠️ Esse dia já está reservado e NÃO pode dividir com esse espaço!\n\nJá reservado:\n"+lista+"\n\nRegra: Espaço Todo precisa do dia livre. Salão Grande e Salão de Vidro não dividem o dia entre si. Salão da Sala de Jogos só divide com Grande ou Vidro. Escolha outra data.");
+      alert("⚠️ BLOQUEADO! Esse dia já está reservado e NÃO pode dividir com esse espaço!\n\nJá reservado:\n"+lista+"\n\nRegra: Espaço Todo precisa do dia livre. Salão Grande e Salão de Vidro não dividem o dia entre si. Salão da Sala de Jogos só divide com Grande ou Vidro. Escolha outra data.");
       carregarTodasReservasCalendario();
       return;
     }
-  }
+  }catch(e){ alert("Não consegui conferir se a data está livre: "+e.message+". Recarregue e tente de novo."); return; }
   resumoTexto="*NOVA RESERVA APCEF CRICIÚMA*%0A%0A🏛️ "+encodeURIComponent(salaoSel)+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(periodoSel)+"%0A🔑 Pegar para preparar: "+pegar+"%0A🏁 Previsão término: "+fim+"%0A👤 Nome: "+encodeURIComponent(nome)+"%0A🪪 CPF: "+cpfLogado+"%0A📱 Telefone: "+encodeURIComponent(telefone)+"%0A%0A⏳ Status: Aguardando confirmação da APCEF Criciúma";
   let textoLimpo="NOVA RESERVA APCEF CRICIÚMA\n\n🏛️ "+salaoSel+"\n📅 Data: "+dataBr+"\n🕐 Período: "+periodoSel+"\n🔑 Pegar para preparar: "+pegar+"\n🏁 Previsão término: "+fim+"\n👤 Nome: "+nome+"\n🪪 CPF: "+cpfLogado+"\n📱 Telefone: "+telefone+"\n\n⏳ Status: Aguardando confirmação da APCEF Criciúma";
   if(db){ await db.collection("reservas").add({salao:salaoSel, data:data, periodo:periodoSel, horaPegar:pegar, horaFim:fim, nome:nome, cpf:cpfLogado, telefone:telefone, status:"Aguardando confirmação da APCEF Criciúma"}); }
@@ -398,7 +423,7 @@ if(telEl) telEl.addEventListener('input', e=>{
   e.target.value=v;
 });
 ['cpf','senha','data','horaPegar','horaFim','nome','telefone'].forEach(id=>{
-  let el=document.getElementById(id); if(el){ el.addEventListener('input', atualizarChecks); el.addEventListener('change', atualizarChecks); }
+  let el=document.getElementById(id); if(el){ el.addEventListener('input', atualizarChecks); el.addEventListener('change', ()=>{ atualizarChecks(); validarDataEscolhida(); }); }
 });
 let btnEntrarEl=document.getElementById('btnEntrar');
 if(btnEntrarEl){ btnEntrarEl.addEventListener('click', fazerLogin); }
