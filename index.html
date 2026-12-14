@@ -34,11 +34,16 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 .masterBox{border-top:2px dashed #ccc;margin-top:20px;padding-top:10px}
 .reservaItem{border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:10px;font-size:13px;white-space:pre-line}
 .reservaItem button{padding:8px;font-size:13px;margin-top:6px}
-.btnConf{background:#0b5c3f}.btnRec{background:#dc2626}.btnExc{background:#999}.btnLembrete{background:#25D366}.btnFaxina{background:#7c3aed}
+.btnConf{background:#0b5c3f}.btnRec{background:#dc2626}.btnExc{background:#999}.btnLembrete{background:#25D366}.btnFaxina{background:#7c3aed}.btnAgenda{background:#2563eb}.btnDelBackup{background:#dc2626}
 .master-cal-item{border:1px solid #ddd;border-radius:10px;padding:10px;margin-top:8px;font-size:12px;background:#f9fafb}
 .master-cal-dia{font-weight:bold;color:#0b5c3f;font-size:13px}
 .capacidade{font-size:12px;color:#0b5c3f;font-weight:bold}
 .debug{background:#fef3c7;border:1px solid #f59e0b;padding:8px;border-radius:8px;font-size:12px;margin-top:8px}
+.alertaDeco{background:#fef2f2;border:2px solid #dc2626;color:#991b1b;padding:10px;border-radius:10px;font-size:13px;margin-top:10px}
+.avisoDeco{background:#fff7ed;border:1px solid #f59e0b;padding:10px;border-radius:10px;font-size:13px;margin-top:10px}
+.simnao{display:flex;gap:8px;margin-top:8px}
+.simnao div{flex:1;text-align:center;border:2px solid #eee;border-radius:10px;padding:10px;cursor:pointer;font-size:13px}
+.simnao div.active{border-color:#2563eb;background:#e8f0ff;font-weight:bold}
 </style>
 </head>
 <body>
@@ -75,6 +80,11 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 </div>
 <button type="button" style="background:#eee;color:#333" onclick="voltarLogin()">⬅ Voltar para login</button>
 <div id="listaReservas"></div>
+<div style="border-top:2px dashed #ccc;margin-top:20px;padding-top:10px">
+<h3>🗄️ Backup - Arquivadas</h3>
+<p style="font-size:12px;color:#666">Aqui ficam as reservas arquivadas. Só aqui tem botão de excluir definitivamente. Na tela inicial não tem, pra não clicar sem querer.</p>
+<div id="listaBackup"></div>
+</div>
 </div>
 <div id="reservaBox" class="hidden">
 <p id="bemvindo" style="font-weight:bold"></p>
@@ -111,6 +121,18 @@ small{color:#666}.status{font-size:14px;margin-left:4px}
 <label>Telefone / WhatsApp de quem vai usar <span class="status" id="st-tel">🟠</span></label>
 <input id="telefone" placeholder="(48) 99999-9999" inputmode="tel">
 <small>É pra esse número que a APCEF vai mandar a confirmação.</small>
+<label>Vai precisar pegar um dia antes para decorar?</label>
+<div class="simnao" id="boxDecorar">
+<div onclick="selDecorar(this,'Sim')">✅ Sim, preciso do dia anterior</div>
+<div onclick="selDecorar(this,'Não')">❌ Não preciso</div>
+</div>
+<div id="avisoDecorar" class="hidden"></div>
+<label>Vai precisar do dia seguinte para retirar a decoração?</label>
+<div class="simnao" id="boxRetirar">
+<div onclick="selRetirar(this,'Sim')">✅ Sim, preciso do dia seguinte</div>
+<div onclick="selRetirar(this,'Não')">❌ Não preciso</div>
+</div>
+<div id="avisoRetirar" class="hidden"></div>
 <button type="button" onclick="salvarReserva()">Reservar Salão</button>
 <div id="resultado"></div>
 <button type="button" class="wa hidden" id="btnWa1" onclick="enviarWa('5548996145715')">📲 Enviar resumo para APCEF Criciúma</button>
@@ -129,6 +151,7 @@ function forcarBotoesAtivos(){
 }
 setInterval(forcarBotoesAtivos, 500);
 let salaoSel="", periodoSel="", cpfLogado="", resumoTexto="";
+let decorarSel="Não", retirarSel="Não";
 let mesAtual = new Date(); mesAtual.setDate(1);
 let mesMaster = new Date(); mesMaster.setDate(1);
 let reservasDoSalao = [];
@@ -158,6 +181,23 @@ function diaBloqueadoPara(salaoSelecionado, reservasDoDia){
     if(tipoSel==="VIDRO" && (tipoExist==="VIDRO" || tipoExist==="GRANDE")) return true;
   }
   return false;
+}
+function somarDias(iso, n){
+  let p = iso.split('-'); let d = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2]));
+  d.setDate(d.getDate()+n);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function selDecorar(el, txt){
+  document.querySelectorAll('#boxDecorar div').forEach(d=>d.classList.remove('active')); el.classList.add('active'); decorarSel=txt;
+  let a=document.getElementById('avisoDecorar');
+  if(txt==='Sim'){ a.classList.remove('hidden'); a.className='avisoDeco'; a.innerHTML='🚨 <b>ATENÇÃO:</b> Você vai ter das <b>19h às 23h</b> no dia anterior para decorar. Se alguém reservar o Dia Inteiro no dia anterior, a festa dela vai ter que terminar até às <b>16h</b>.'; }
+  else { a.classList.add('hidden'); a.innerHTML=''; }
+}
+function selRetirar(el, txt){
+  document.querySelectorAll('#boxRetirar div').forEach(d=>d.classList.remove('active')); el.classList.add('active'); retirarSel=txt;
+  let a=document.getElementById('avisoRetirar');
+  if(txt==='Sim'){ a.classList.remove('hidden'); a.className='avisoDeco'; a.innerHTML='🚨 <b>ATENÇÃO:</b> No dia seguinte, <b>Almoço e Dia Inteiro ficam travados</b>. Só fica livre o <b>Jantar</b>, porque de manhã o pessoal vai estar retirando a decoração e a limpeza fazendo junto.'; }
+  else { a.classList.add('hidden'); a.innerHTML=''; }
 }
 function fazerLogin(){
   forcarBotoesAtivos();
@@ -304,8 +344,19 @@ function enviarMsgPessoa(r, tipo){
 }
 function enviarFaxina(r){
   let dataBr = r.data ? r.data.split('-').reverse().join('/') : '';
-  let msg = "Oi! 🧹 *Aviso para Faxina - APCEF Criciúma*%0A%0A🏛️ "+encodeURIComponent(r.salao||'')+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(r.periodo||'')+"%0A🔑 Pegar para preparar: "+(r.horaPegar||'')+"%0A🏁 Previsão término: "+(r.horaFim||'')+"%0A👤 Quem vai usar: "+encodeURIComponent(r.nome||'')+"%0A%0A✅ Reserva CONFIRMADA. Precisa deixar limpo antes e depois. Obrigada!";
+  let msg = "Oi! 🧹 *Aviso para Faxina - APCEF Criciúma*%0A%0A🏛️ "+encodeURIComponent(r.salao||'')+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(r.periodo||'')+"%0A🔑 Pegar para preparar: "+(r.horaPegar||'')+"%0A🏁 Previsão término: "+(r.horaFim||'')+"%0A%0A✅ Reserva CONFIRMADA. Obrigada!";
   window.open("https://wa.me/?text="+msg, "_blank");
+}
+function exportarGoogleAgenda(r){
+  let dataBr = r.data ? r.data.split('-').reverse().join('/') : '';
+  let titulo = "Reserva " + (r.nome||'') + " - " + (r.salao||'');
+  let detalhes = "Reserva APCEF Criciúma - " + (r.salao||'') + " - Periodo: " + (r.periodo||'') + " - Pegar: " + (r.horaPegar||'') + " - Termino: " + (r.horaFim||'');
+  if(!r.data || !r.horaPegar || !r.horaFim){ alert("Essa reserva não tem data ou horário completo para exportar."); return; }
+  let dataLimpa = r.data.replace(/-/g,'');
+  let inicio = dataLimpa + "T" + r.horaPegar.replace(':','') + "00";
+  let fim = dataLimpa + "T" + r.horaFim.replace(':','') + "00";
+  let url = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(titulo) + "&dates=" + inicio + "/" + fim + "&details=" + encodeURIComponent(detalhes);
+  window.open(url, "_blank");
 }
 async function confirmarReserva(id, r){
   try{
@@ -331,15 +382,24 @@ async function excluirReserva(id, r){
     carregarReservas();
   }catch(e){ alert("Erro ao arquivar: "+e.message); }
 }
+async function excluirDoBackup(id, r){
+  if(!confirm("Tem certeza que quer EXCLUIR DEFINITIVAMENTE essa reserva do Backup?\n\n" + (r.salao||'') + " - " + (r.data||'') + " - " + (r.nome||''))) return;
+  if(!confirm("Confirma de novo? Essa ação NÃO pode desfazer. Ela vai sumir do Backup para sempre.")) return;
+  try{
+    await db.collection("reservas").doc(id).delete();
+    alert("✅ Excluída do Backup definitivamente.");
+    carregarReservas();
+  }catch(e){ alert("Erro ao excluir do Backup: "+e.message); }
+}
 async function baixarBackup(){
   if(!db){ alert("Firebase não carregou. Recarregue a página."); return; }
   let snapAtivas = await db.collection("reservas").get();
   if(snapAtivas.empty){ alert("Nenhuma reserva para baixar."); return; }
-  let csv = "Salao;Data;Periodo;Pegar;Fim;Nome;CPF;Telefone;Status;Tipo\n";
+  let csv = "Salao;Data;Periodo;Pegar;Fim;Nome;CPF;Telefone;Status;Tipo;PrecisaDecorarDiaAnterior;PrecisaRetirarDiaSeguinte\n";
   snapAtivas.forEach(doc=>{
     let r = doc.data();
     let tipo = (r.status==="Arquivada") ? "Arquivada" : "Ativa";
-    csv += (r.salao||"") + ";" + (r.data||"") + ";" + (r.periodo||"") + ";" + (r.horaPegar||"") + ";" + (r.horaFim||"") + ";" + (r.nome||"") + ";" + (r.cpf||"") + ";" + (r.telefone||"") + ";" + (r.status||"") + ";" + tipo + "\n";
+    csv += (r.salao||"") + ";" + (r.data||"") + ";" + (r.periodo||"") + ";" + (r.horaPegar||"") + ";" + (r.horaFim||"") + ";" + (r.nome||"") + ";" + (r.cpf||"") + ";" + (r.telefone||"") + ";" + (r.status||"") + ";" + tipo + ";" + (r.precisaDecorar||'') + ";" + (r.precisaRetirar||'') + "\n";
   });
   let blob = new Blob(["\ufeff"+csv], {type:"text/csv;charset=utf-8"});
   let link = document.createElement("a");
@@ -351,26 +411,46 @@ async function baixarBackup(){
 }
 async function carregarReservas(){
   let box=document.getElementById('listaReservas');
+  let boxBackup=document.getElementById('listaBackup');
   if(!db){ box.innerHTML="<p>Firebase não carregou. Recarregue a página.</p>"; return; }
   box.innerHTML="Carregando...";
+  if(boxBackup) boxBackup.innerHTML="Carregando Backup...";
   let snap=await db.collection("reservas").get();
   todasReservasMaster = snap.docs.map(d=>d.data());
   renderCalendarioMaster();
   let ativas = snap.docs.filter(d=>d.data().status!=="Arquivada");
-  if(ativas.length===0){ box.innerHTML="<p>Nenhuma reserva ativa. As arquivadas continuam no Backup e no Calendário.</p>"; return; }
-  box.innerHTML="";
-  ativas.forEach(doc=>{
-    let r=doc.data();
-    let div=document.createElement('div'); div.className='reservaItem';
-    div.innerHTML="<b>"+(r.salao||'')+"</b>\n📅 "+(r.data?r.data.split('-').reverse().join('/'):'')+" - "+(r.periodo||'')+"\n👤 "+(r.nome||'')+" - CPF "+(r.cpf||'')+"\n📱 Telefone: "+(r.telefone||'Não informado')+"\n🔑 Pegar: "+(r.horaPegar||'')+" | 🏁 Fim: "+(r.horaFim||'')+"\n⏳ Status: "+(r.status||'Aguardando confirmação da APCEF Criciúma');
-    let b1=document.createElement('button'); b1.className='btnConf'; b1.innerText='✅ Confirmar e avisar no WhatsApp'; b1.onclick=()=>confirmarReserva(doc.id, r);
-    let b2=document.createElement('button'); b2.className='btnRec'; b2.innerText='❌ Recusar e avisar no WhatsApp'; b2.onclick=()=>recusarReserva(doc.id, r);
-    let b3=document.createElement('button'); b3.className='btnLembrete'; b3.innerText='🔔 Enviar lembrete no WhatsApp'; b3.onclick=()=>enviarMsgPessoa(r, 'lembrete');
-    let b5=document.createElement('button'); b5.className='btnFaxina'; b5.innerText='🧹 Avisar Faxina no WhatsApp'; b5.onclick=()=>enviarFaxina(r);
-    let b4=document.createElement('button'); b4.className='btnExc'; b4.innerText='📥 Arquivar - Tirar da tela mas manter no Backup'; b4.onclick=()=>excluirReserva(doc.id, r);
-    div.appendChild(b1); div.appendChild(b2); div.appendChild(b3); div.appendChild(b5); div.appendChild(b4);
-    box.appendChild(div);
-  });
+  let arquivadas = snap.docs.filter(d=>d.data().status==="Arquivada");
+  if(ativas.length===0){ box.innerHTML="<p>Nenhuma reserva ativa. As arquivadas continuam no Backup e no Calendário.</p>"; }
+  else {
+    box.innerHTML="";
+    ativas.forEach(doc=>{
+      let r=doc.data();
+      let div=document.createElement('div'); div.className='reservaItem';
+      div.innerHTML="<b>"+(r.salao||'')+"</b>\n📅 "+(r.data?r.data.split('-').reverse().join('/'):'')+" - "+(r.periodo||'')+"\n👤 "+(r.nome||'')+" - CPF "+(r.cpf||'')+"\n📱 Telefone: "+(r.telefone||'Não informado')+"\n🔑 Pegar: "+(r.horaPegar||'')+" | 🏁 Fim: "+(r.horaFim||'')+"\n⏳ Status: "+(r.status||'Aguardando confirmação da APCEF Criciúma')+"\n🎨 Decorar dia anterior: "+(r.precisaDecorar||'Não')+" | 🧹 Retirar dia seguinte: "+(r.precisaRetirar||'Não');
+      let b1=document.createElement('button'); b1.className='btnConf'; b1.innerText='✅ Confirmar e avisar no WhatsApp'; b1.onclick=()=>confirmarReserva(doc.id, r);
+      let b2=document.createElement('button'); b2.className='btnRec'; b2.innerText='❌ Recusar e avisar no WhatsApp'; b2.onclick=()=>recusarReserva(doc.id, r);
+      let b3=document.createElement('button'); b3.className='btnLembrete'; b3.innerText='🔔 Enviar lembrete no WhatsApp'; b3.onclick=()=>enviarMsgPessoa(r, 'lembrete');
+      let b5=document.createElement('button'); b5.className='btnFaxina'; b5.innerText='🧹 Avisar Faxina no WhatsApp'; b5.onclick=()=>enviarFaxina(r);
+      let b6=document.createElement('button'); b6.className='btnAgenda'; b6.innerText='📅 Adicionar ao Google Agenda'; b6.onclick=()=>exportarGoogleAgenda(r);
+      let b4=document.createElement('button'); b4.className='btnExc'; b4.innerText='📥 Arquivar - Tirar da tela mas manter no Backup'; b4.onclick=()=>excluirReserva(doc.id, r);
+      div.appendChild(b1); div.appendChild(b2); div.appendChild(b3); div.appendChild(b5); div.appendChild(b6); div.appendChild(b4);
+      box.appendChild(div);
+    });
+  }
+  if(boxBackup){
+    if(arquivadas.length===0){ boxBackup.innerHTML="<p>Nenhuma reserva arquivada no Backup.</p>"; }
+    else {
+      boxBackup.innerHTML="";
+      arquivadas.forEach(doc=>{
+        let r=doc.data();
+        let div=document.createElement('div'); div.className='reservaItem';
+        div.innerHTML="<b>"+(r.salao||'')+"</b>\n📅 "+(r.data?r.data.split('-').reverse().join('/'):'')+" - "+(r.periodo||'')+"\n👤 "+(r.nome||'')+"\n⏳ Status: Arquivada";
+        let bd=document.createElement('button'); bd.className='btnDelBackup'; bd.innerText='🗑️ Excluir definitivamente do Backup'; bd.onclick=()=>excluirDoBackup(doc.id, r);
+        div.appendChild(bd);
+        boxBackup.appendChild(div);
+      });
+    }
+  }
 }
 async function salvarReserva(){
   atualizarChecks();
@@ -392,10 +472,46 @@ async function salvarReserva(){
       carregarTodasReservasCalendario();
       return;
     }
+    let snapTodas = await db.collection("reservas").get();
+    let todas = snapTodas.docs.map(d=>d.data()).filter(r=>r.status!=="Arquivada");
+    let diaAnt = somarDias(data, -1);
+    let diaSeg = somarDias(data, 1);
+    let reservasDiaAnt = todas.filter(r=>r.data===diaAnt);
+    let reservasDiaSeg = todas.filter(r=>r.data===diaSeg);
+    let conflitaAnt = false; let conflitaSeg = false;
+    for(let i=0;i<reservasDiaAnt.length;i++){ if(reservasDiaAnt[i].precisaRetirar==='Sim' && tipoSalao(reservasDiaAnt[i].salao) && tipoSalao(salaoSel) && (tipoSalao(reservasDiaAnt[i].salao)==="TODO" || tipoSalao(salaoSel)==="TODO" || tipoSalao(reservasDiaAnt[i].salao)===tipoSalao(salaoSel) || (["GRANDE","VIDRO"].indexOf(tipoSalao(reservasDiaAnt[i].salao))>=0 && ["GRANDE","VIDRO"].indexOf(tipoSalao(salaoSel))>=0))){ conflitaAnt=true; } }
+    for(let i=0;i<reservasDiaSeg.length;i++){ if(reservasDiaSeg[i].precisaDecorar==='Sim' && tipoSalao(reservasDiaSeg[i].salao) && tipoSalao(salaoSel) && (tipoSalao(reservasDiaSeg[i].salao)==="TODO" || tipoSalao(salaoSel)==="TODO" || tipoSalao(reservasDiaSeg[i].salao)===tipoSalao(salaoSel) || (["GRANDE","VIDRO"].indexOf(tipoSalao(reservasDiaSeg[i].salao))>=0 && ["GRANDE","VIDRO"].indexOf(tipoSalao(salaoSel))>=0))){ conflitaSeg=true; } }
+    if(conflitaAnt && (periodoSel==='Almoço' || periodoSel==='Dia Inteiro')){
+      alert("⚠️ BLOQUEADO! No dia anterior tem retirada de decoração. Nesse dia, Almoço e Dia Inteiro ficam travados. Só fica livre o Jantar.");
+      return;
+    }
+    if(conflitaSeg && periodoSel==='Jantar'){
+      alert("⚠️ BLOQUEADO! No dia seguinte tem decoração marcada das 19h às 23h. Jantar fica travado nesse dia.");
+      return;
+    }
+    if(conflitaSeg && periodoSel==='Dia Inteiro'){
+      if(!confirm("🚨 ATENÇÃO! No dia seguinte tem decoração marcada das 19h às 23h.\n\nSe você reservar o Dia Inteiro nesse dia, sua festa vai ter que terminar até às 16h, pra dar tempo da limpeza e deixar pronto até às 19h.\n\nVocê concorda e quer continuar?")) return;
+    }
+    if(decorarSel==='Sim'){
+      let reservasAnt = todas.filter(r=>r.data===diaAnt);
+      let temJantarAnt = reservasAnt.some(r=> (r.periodo==='Jantar' || r.periodo==='Dia Inteiro') && diaBloqueadoPara(salaoSel, [r]));
+      if(temJantarAnt){
+        alert("⚠️ Você marcou que precisa do dia anterior para decorar (19h às 23h), mas o dia anterior já tem Jantar / Dia Inteiro reservado nesse espaço. Escolha outra data ou desmarque a decoração.");
+        return;
+      }
+    }
+    if(retirarSel==='Sim'){
+      let reservasSeg = todas.filter(r=>r.data===diaSeg);
+      let temAlmocoSeg = reservasSeg.some(r=> (r.periodo==='Almoço' || r.periodo==='Dia Inteiro') && diaBloqueadoPara(salaoSel, [r]));
+      if(temAlmocoSeg){
+        alert("⚠️ Você marcou que precisa do dia seguinte para retirar a decoração, mas o dia seguinte já tem Almoço / Dia Inteiro reservado. Escolha outra data ou desmarque a retirada.");
+        return;
+      }
+    }
   }catch(e){ alert("Não consegui conferir se a data está livre: "+e.message+". Recarregue e tente de novo."); return; }
-  resumoTexto="*NOVA RESERVA APCEF CRICIÚMA*%0A%0A🏛️ "+encodeURIComponent(salaoSel)+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(periodoSel)+"%0A🔑 Pegar para preparar: "+pegar+"%0A🏁 Previsão término: "+fim+"%0A👤 Nome: "+encodeURIComponent(nome)+"%0A🪪 CPF: "+cpfLogado+"%0A📱 Telefone: "+encodeURIComponent(telefone)+"%0A%0A⏳ Status: Aguardando confirmação da APCEF Criciúma";
-  let textoLimpo="NOVA RESERVA APCEF CRICIÚMA\n\n🏛️ "+salaoSel+"\n📅 Data: "+dataBr+"\n🕐 Período: "+periodoSel+"\n🔑 Pegar para preparar: "+pegar+"\n🏁 Previsão término: "+fim+"\n👤 Nome: "+nome+"\n🪪 CPF: "+cpfLogado+"\n📱 Telefone: "+telefone+"\n\n⏳ Status: Aguardando confirmação da APCEF Criciúma";
-  if(db){ await db.collection("reservas").add({salao:salaoSel, data:data, periodo:periodoSel, horaPegar:pegar, horaFim:fim, nome:nome, cpf:cpfLogado, telefone:telefone, status:"Aguardando confirmação da APCEF Criciúma"}); }
+  resumoTexto="*NOVA RESERVA APCEF CRICIÚMA*%0A%0A🏛️ "+encodeURIComponent(salaoSel)+"%0A📅 Data: "+dataBr+"%0A🕐 Período: "+encodeURIComponent(periodoSel)+"%0A🔑 Pegar para preparar: "+pegar+"%0A🏁 Previsão término: "+fim+"%0A👤 Nome: "+encodeURIComponent(nome)+"%0A🪪 CPF: "+cpfLogado+"%0A📱 Telefone: "+encodeURIComponent(telefone)+"%0A🎨 Decorar dia anterior: "+encodeURIComponent(decorarSel)+"%0A🧹 Retirar dia seguinte: "+encodeURIComponent(retirarSel)+"%0A%0A⏳ Status: Aguardando confirmação da APCEF Criciúma";
+  let textoLimpo="NOVA RESERVA APCEF CRICIÚMA\n\n🏛️ "+salaoSel+"\n📅 Data: "+dataBr+"\n🕐 Período: "+periodoSel+"\n🔑 Pegar para preparar: "+pegar+"\n🏁 Previsão término: "+fim+"\n👤 Nome: "+nome+"\n🪪 CPF: "+cpfLogado+"\n📱 Telefone: "+telefone+"\n🎨 Decorar dia anterior: "+decorarSel+"\n🧹 Retirar dia seguinte: "+retirarSel+"\n\n⏳ Status: Aguardando confirmação da APCEF Criciúma";
+  if(db){ await db.collection("reservas").add({salao:salaoSel, data:data, periodo:periodoSel, horaPegar:pegar, horaFim:fim, nome:nome, cpf:cpfLogado, telefone:telefone, precisaDecorar:decorarSel, precisaRetirar:retirarSel, status:"Aguardando confirmação da APCEF Criciúma"}); }
   document.getElementById('resultado').innerHTML="<div class='ok'>⏳ Reserva enviada!<br>"+textoLimpo.replace(/\n/g,'<br>')+"<br><br>📲 <b>Abrindo o WhatsApp da APCEF para avisar...</b><br>É só apertar Enviar no WhatsApp que abrir.</div>";
   document.getElementById('btnWa1').classList.remove('hidden');
   document.getElementById('btnWa2').classList.remove('hidden');
